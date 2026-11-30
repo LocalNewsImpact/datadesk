@@ -1,0 +1,1441 @@
+{
+ "places": [
+  {
+   "kind": "city",
+   "id": "Chicago, IL",
+   "name": "Chicago, IL",
+   "count": 7,
+   "studies": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    25
+   ],
+   "lat": 41.88,
+   "lon": -87.63
+  },
+  {
+   "kind": "city",
+   "id": "Philadelphia, PA",
+   "name": "Philadelphia, PA",
+   "count": 6,
+   "studies": [
+    25,
+    27,
+    61,
+    62,
+    63,
+    64
+   ],
+   "lat": 39.95,
+   "lon": -75.17
+  },
+  {
+   "kind": "city",
+   "id": "Detroit, MI",
+   "name": "Detroit, MI",
+   "count": 4,
+   "studies": [
+    18,
+    25,
+    27,
+    30
+   ],
+   "lat": 42.33,
+   "lon": -83.05
+  },
+  {
+   "kind": "state",
+   "id": "34",
+   "name": "New Jersey",
+   "count": 4,
+   "studies": [
+    36,
+    40,
+    43,
+    44
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "35",
+   "name": "New Mexico",
+   "count": 4,
+   "studies": [
+    25,
+    46,
+    47,
+    48
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Charlotte, NC",
+   "name": "Charlotte, NC",
+   "count": 3,
+   "studies": [
+    6,
+    25,
+    27
+   ],
+   "lat": 35.23,
+   "lon": -80.84
+  },
+  {
+   "kind": "state",
+   "id": "08",
+   "name": "Colorado",
+   "count": 3,
+   "studies": [
+    13,
+    14,
+    16
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "13",
+   "name": "Georgia",
+   "count": 3,
+   "studies": [
+    21,
+    22,
+    23
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "13021",
+   "name": "Macon-Bibb County, GA",
+   "count": 3,
+   "studies": [
+    25,
+    27,
+    79
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "37",
+   "name": "North Carolina",
+   "count": 3,
+   "studies": [
+    51,
+    52,
+    53
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "35013",
+   "name": "Doña Ana County, NM",
+   "count": 2,
+   "studies": [
+    28,
+    49
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "26",
+   "name": "Michigan",
+   "count": 2,
+   "studies": [
+    30,
+    31
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "27",
+   "name": "Minnesota",
+   "count": 2,
+   "studies": [
+    32,
+    33
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "30",
+   "name": "Montana",
+   "count": 2,
+   "studies": [
+    34,
+    35
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Oakland, CA",
+   "name": "Oakland, CA",
+   "count": 2,
+   "studies": [
+    25,
+    54
+   ],
+   "lat": 37.8,
+   "lon": -122.27
+  },
+  {
+   "kind": "state",
+   "id": "40",
+   "name": "Oklahoma",
+   "count": 2,
+   "studies": [
+    55,
+    56
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "41",
+   "name": "Oregon",
+   "count": 2,
+   "studies": [
+    59,
+    60
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "53",
+   "name": "Washington",
+   "count": 2,
+   "studies": [
+    73,
+    74
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Akron, OH",
+   "name": "Akron, OH",
+   "count": 1,
+   "studies": [
+    27
+   ],
+   "lat": 41.08,
+   "lon": -81.52
+  },
+  {
+   "kind": "county",
+   "id": "08003",
+   "name": "Alamosa County, CO",
+   "count": 1,
+   "studies": [
+    15
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "04",
+   "name": "Arizona",
+   "count": 1,
+   "studies": [
+    1
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Baltimore, MD",
+   "name": "Baltimore, MD",
+   "count": 1,
+   "studies": [
+    3
+   ],
+   "lat": 39.29,
+   "lon": -76.61
+  },
+  {
+   "kind": "city",
+   "id": "Bangor, ME",
+   "name": "Bangor, ME",
+   "count": 1,
+   "studies": [
+    39
+   ],
+   "lat": 44.8,
+   "lon": -68.77
+  },
+  {
+   "kind": "city",
+   "id": "Blairstown, NJ",
+   "name": "Blairstown, NJ",
+   "count": 1,
+   "studies": [
+    45
+   ],
+   "lat": 40.98,
+   "lon": -74.96
+  },
+  {
+   "kind": "county",
+   "id": "08013",
+   "name": "Boulder County, CO",
+   "count": 1,
+   "studies": [
+    25
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "55009",
+   "name": "Brown County, WI",
+   "count": 1,
+   "studies": [
+    75
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "35003",
+   "name": "Catron County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "region",
+   "id": "Central Appalachia (KY, NC, OH, TN, VA, WV)",
+   "name": "Central Appalachia (KY, NC, OH, TN, VA, WV)",
+   "count": 1,
+   "studies": [
+    5
+   ],
+   "lat": 37.4,
+   "lon": -82.4
+  },
+  {
+   "kind": "county",
+   "id": "35005",
+   "name": "Chaves County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Chelsea, MA",
+   "name": "Chelsea, MA",
+   "count": 1,
+   "studies": [
+    39
+   ],
+   "lat": 42.39,
+   "lon": -71.03
+  },
+  {
+   "kind": "county",
+   "id": "35009",
+   "name": "Curry County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "35011",
+   "name": "De Baca County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "10",
+   "name": "Delaware",
+   "count": 1,
+   "studies": [
+    17
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Denver, CO",
+   "name": "Denver, CO",
+   "count": 1,
+   "studies": [
+    79
+   ],
+   "lat": 39.74,
+   "lon": -104.99
+  },
+  {
+   "kind": "county",
+   "id": "35015",
+   "name": "Eddy County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "51065",
+   "name": "Fluvanna County, VA",
+   "count": 1,
+   "studies": [
+    71
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "06019",
+   "name": "Fresno County, CA",
+   "count": 1,
+   "studies": [
+    20
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "35017",
+   "name": "Grant County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "35023",
+   "name": "Hidalgo County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "17",
+   "name": "Illinois",
+   "count": 1,
+   "studies": [
+    24
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Jacksonville, FL",
+   "name": "Jacksonville, FL",
+   "count": 1,
+   "studies": [
+    26
+   ],
+   "lat": 30.33,
+   "lon": -81.66
+  },
+  {
+   "kind": "county",
+   "id": "55061",
+   "name": "Kewaunee County, WI",
+   "count": 1,
+   "studies": [
+    75
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "08067",
+   "name": "La Plata County, CO",
+   "count": 1,
+   "studies": [
+    15
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Laconia, NH",
+   "name": "Laconia, NH",
+   "count": 1,
+   "studies": [
+    39
+   ],
+   "lat": 43.53,
+   "lon": -71.47
+  },
+  {
+   "kind": "city",
+   "id": "Lawrence, MA",
+   "name": "Lawrence, MA",
+   "count": 1,
+   "studies": [
+    39
+   ],
+   "lat": 42.71,
+   "lon": -71.16
+  },
+  {
+   "kind": "county",
+   "id": "35025",
+   "name": "Lea County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "35027",
+   "name": "Lincoln County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "41041",
+   "name": "Lincoln County, OR",
+   "count": 1,
+   "studies": [
+    58
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "51109",
+   "name": "Louisa County, VA",
+   "count": 1,
+   "studies": [
+    71
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "35029",
+   "name": "Luna County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "51113",
+   "name": "Madison County, VA",
+   "count": 1,
+   "studies": [
+    71
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "24",
+   "name": "Maryland",
+   "count": 1,
+   "studies": [
+    29
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "12086",
+   "name": "Miami-Dade County, FL",
+   "count": 1,
+   "studies": [
+    27
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "34025",
+   "name": "Monmouth County, NJ",
+   "count": 1,
+   "studies": [
+    42
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "08083",
+   "name": "Montezuma County, CO",
+   "count": 1,
+   "studies": [
+    15
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "42091",
+   "name": "Montgomery County, PA",
+   "count": 1,
+   "studies": [
+    37
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Montpelier, VT",
+   "name": "Montpelier, VT",
+   "count": 1,
+   "studies": [
+    39
+   ],
+   "lat": 44.26,
+   "lon": -72.58
+  },
+  {
+   "kind": "city",
+   "id": "Morristown, NJ",
+   "name": "Morristown, NJ",
+   "count": 1,
+   "studies": [
+    41
+   ],
+   "lat": 40.8,
+   "lon": -74.48
+  },
+  {
+   "kind": "state",
+   "id": "31",
+   "name": "Nebraska",
+   "count": 1,
+   "studies": [
+    38
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "51125",
+   "name": "Nelson County, VA",
+   "count": 1,
+   "studies": [
+    71
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "New Brunswick, NJ",
+   "name": "New Brunswick, NJ",
+   "count": 1,
+   "studies": [
+    41
+   ],
+   "lat": 40.49,
+   "lon": -74.45
+  },
+  {
+   "kind": "city",
+   "id": "New Haven, CT",
+   "name": "New Haven, CT",
+   "count": 1,
+   "studies": [
+    39
+   ],
+   "lat": 41.31,
+   "lon": -72.92
+  },
+  {
+   "kind": "city",
+   "id": "New York City, NY",
+   "name": "New York City, NY",
+   "count": 1,
+   "studies": [
+    50
+   ],
+   "lat": 40.71,
+   "lon": -74.01
+  },
+  {
+   "kind": "city",
+   "id": "Newark, NJ",
+   "name": "Newark, NJ",
+   "count": 1,
+   "studies": [
+    41
+   ],
+   "lat": 40.74,
+   "lon": -74.17
+  },
+  {
+   "kind": "county",
+   "id": "34029",
+   "name": "Ocean County, NJ",
+   "count": 1,
+   "studies": [
+    42
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "55083",
+   "name": "Oconto County, WI",
+   "count": 1,
+   "studies": [
+    75
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Omaha, NE",
+   "name": "Omaha, NE",
+   "count": 1,
+   "studies": [
+    57
+   ],
+   "lat": 41.26,
+   "lon": -95.93
+  },
+  {
+   "kind": "county",
+   "id": "35035",
+   "name": "Otero County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "55087",
+   "name": "Outagamie County, WI",
+   "count": 1,
+   "studies": [
+    75
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Paterson, NJ",
+   "name": "Paterson, NJ",
+   "count": 1,
+   "studies": [
+    45
+   ],
+   "lat": 40.92,
+   "lon": -74.17
+  },
+  {
+   "kind": "county",
+   "id": "04019",
+   "name": "Pima County, AZ",
+   "count": 1,
+   "studies": [
+    2
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Pittsfield, MA",
+   "name": "Pittsfield, MA",
+   "count": 1,
+   "studies": [
+    39
+   ],
+   "lat": 42.45,
+   "lon": -73.25
+  },
+  {
+   "kind": "city",
+   "id": "Providence, RI",
+   "name": "Providence, RI",
+   "count": 1,
+   "studies": [
+    39
+   ],
+   "lat": 41.82,
+   "lon": -71.41
+  },
+  {
+   "kind": "state",
+   "id": "72",
+   "name": "Puerto Rico",
+   "count": 1,
+   "studies": [
+    65
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "06065",
+   "name": "Riverside County, CA",
+   "count": 1,
+   "studies": [
+    4
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "35041",
+   "name": "Roosevelt County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "San Antonio, TX",
+   "name": "San Antonio, TX",
+   "count": 1,
+   "studies": [
+    66
+   ],
+   "lat": 29.42,
+   "lon": -98.49
+  },
+  {
+   "kind": "county",
+   "id": "06071",
+   "name": "San Bernardino County, CA",
+   "count": 1,
+   "studies": [
+    4
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "San Francisco, CA",
+   "name": "San Francisco, CA",
+   "count": 1,
+   "studies": [
+    67
+   ],
+   "lat": 37.77,
+   "lon": -122.42
+  },
+  {
+   "kind": "city",
+   "id": "San José, CA",
+   "name": "San José, CA",
+   "count": 1,
+   "studies": [
+    27
+   ],
+   "lat": 37.34,
+   "lon": -121.89
+  },
+  {
+   "kind": "county",
+   "id": "06083",
+   "name": "Santa Barbara County, CA",
+   "count": 1,
+   "studies": [
+    68
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "35051",
+   "name": "Sierra County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Siler City, NC",
+   "name": "Siler City, NC",
+   "count": 1,
+   "studies": [
+    69
+   ],
+   "lat": 35.72,
+   "lon": -79.46
+  },
+  {
+   "kind": "city",
+   "id": "Sioux City, IA",
+   "name": "Sioux City, IA",
+   "count": 1,
+   "studies": [
+    79
+   ],
+   "lat": 42.5,
+   "lon": -96.4
+  },
+  {
+   "kind": "county",
+   "id": "35053",
+   "name": "Socorro County, NM",
+   "count": 1,
+   "studies": [
+    49
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "St. Paul, MN",
+   "name": "St. Paul, MN",
+   "count": 1,
+   "studies": [
+    27
+   ],
+   "lat": 44.95,
+   "lon": -93.09
+  },
+  {
+   "kind": "city",
+   "id": "Trenton, NJ",
+   "name": "Trenton, NJ",
+   "count": 1,
+   "studies": [
+    45
+   ],
+   "lat": 40.22,
+   "lon": -74.76
+  },
+  {
+   "kind": "state",
+   "id": "50",
+   "name": "Vermont",
+   "count": 1,
+   "studies": [
+    70
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "51",
+   "name": "Virginia",
+   "count": 1,
+   "studies": [
+    72
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Washington, DC",
+   "name": "Washington, DC",
+   "count": 1,
+   "studies": [
+    19
+   ],
+   "lat": 38.9,
+   "lon": -77.04
+  },
+  {
+   "kind": "county",
+   "id": "08123",
+   "name": "Weld County, CO",
+   "count": 1,
+   "studies": [
+    15
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "55",
+   "name": "Wisconsin",
+   "count": 1,
+   "studies": [
+    76
+   ]
+  },
+  {
+   "kind": "state",
+   "id": "56",
+   "name": "Wyoming",
+   "count": 1,
+   "studies": [
+    77
+   ]
+  },
+  {
+   "kind": "county",
+   "id": "06113",
+   "name": "Yolo County, CA",
+   "count": 1,
+   "studies": [
+    78
+   ]
+  },
+  {
+   "kind": "city",
+   "id": "Youngstown, OH",
+   "name": "Youngstown, OH",
+   "count": 1,
+   "studies": [
+    25
+   ],
+   "lat": 41.1,
+   "lon": -80.65
+  }
+ ],
+ "studies": [
+  {
+   "id": 1,
+   "title": "Impact Architects, Local News & Information Ecosystems: Arizona",
+   "source": "Impact Architects",
+   "year": "2024"
+  },
+  {
+   "id": 2,
+   "title": "Southern Arizona Information Ecosystem Assessment",
+   "source": "Tucson Spotlight",
+   "year": "2026"
+  },
+  {
+   "id": 3,
+   "title": "How News Happens: A Study of the News Ecosystem of One American City",
+   "source": "Pew Project for Excellence in Journalism",
+   "year": "2010"
+  },
+  {
+   "id": 4,
+   "title": "Inland Empire Information Ecosystem Assessment",
+   "source": "Listening Post Collective",
+   "year": "2021"
+  },
+  {
+   "id": 5,
+   "title": "The State of News Business in Central Appalachia",
+   "source": "Press Forward Central Appalachia",
+   "year": ""
+  },
+  {
+   "id": 6,
+   "title": "Mapping Charlotte",
+   "source": "Tow Center for Digital Journalism",
+   "year": "2026"
+  },
+  {
+   "id": 7,
+   "title": "Linking Audiences to News: A Network Analysis of Chicago Websites",
+   "source": "Chicago Community Trust",
+   "year": ""
+  },
+  {
+   "id": 8,
+   "title": "Insights on Chicago's Local Media Consumers",
+   "source": "Press Forward Chicago",
+   "year": "2026"
+  },
+  {
+   "id": 9,
+   "title": "The Shape of Chicago's Media Ecosystem and Possible Paths Forward",
+   "source": "Democracy Fund",
+   "year": "2018"
+  },
+  {
+   "id": 10,
+   "title": "Impact Architects, Local News & Information Ecosystems: Chicago",
+   "source": "Impact Architects",
+   "year": "2024"
+  },
+  {
+   "id": 11,
+   "title": "Chicago-area Local Media: Assessing the Need for Shared Services and Support",
+   "source": "Press Forward Chicago",
+   "year": ""
+  },
+  {
+   "id": 12,
+   "title": "Chicago News Landscape",
+   "source": "Van Duyn, Jennings and Stroud, Center for Media Engagement",
+   "year": ""
+  },
+  {
+   "id": 13,
+   "title": "Workforce Pathways for Local Journalism in Colorado",
+   "source": "Colorado College Journalism Institute",
+   "year": "2024"
+  },
+  {
+   "id": 14,
+   "title": "Colorado News Mapping Project",
+   "source": "Colorado College / Colorado Media Project",
+   "year": "2022"
+  },
+  {
+   "id": 15,
+   "title": "Local News in Colorado: Comparing Journalism Quality Across Four Counties",
+   "source": "El Damanhoury et al., Journalism Practice",
+   "year": "2022"
+  },
+  {
+   "id": 16,
+   "title": "Impact Architects, Local News & Information Ecosystems: Colorado",
+   "source": "Impact Architects",
+   "year": "2024"
+  },
+  {
+   "id": 17,
+   "title": "Delaware's Local News & Information Ecosystem Assessment",
+   "source": "Local Journalism Initiative of Delaware",
+   "year": "2022"
+  },
+  {
+   "id": 18,
+   "title": "Detroit Journalism Landscape",
+   "source": "Community Foundation for Southeast Michigan",
+   "year": ""
+  },
+  {
+   "id": 19,
+   "title": "Impact Architects, Local News & Information Ecosystems: Washington, D.C.",
+   "source": "Impact Architects",
+   "year": "2024"
+  },
+  {
+   "id": 20,
+   "title": "Information Ecosystem Assessment of South Fresno and Surrounding Rural Communities",
+   "source": "Listening Post Collective",
+   "year": "2019"
+  },
+  {
+   "id": 21,
+   "title": "Georgia News Landscape Analysis (report and presentation)",
+   "source": "The Pivot Fund",
+   "year": "2023"
+  },
+  {
+   "id": 22,
+   "title": "Georgia Landscape Analysis",
+   "source": "Georgia News Collaborative, with Center for Media Engagement",
+   "year": "2023"
+  },
+  {
+   "id": 23,
+   "title": "Impact Architects, Local News & Information Ecosystems: Georgia",
+   "source": "Impact Architects",
+   "year": "2024"
+  },
+  {
+   "id": 24,
+   "title": "Illinois News and Information Ecosystems Report",
+   "source": "The Pivot Fund",
+   "year": "2026"
+  },
+  {
+   "id": 25,
+   "title": "Healthy Local News & Information Ecosystems: A Diagnostic Framework (nine pilot ecosystems)",
+   "source": "Impact Architects",
+   "year": "2021"
+  },
+  {
+   "id": 26,
+   "title": "Jacksonville landscape analysis",
+   "source": "News Revenue Hub",
+   "year": "2025"
+  },
+  {
+   "id": 27,
+   "title": "Knight Communities: Healthy News & Information Ecosystems",
+   "source": "Knight Foundation / Impact Architects",
+   "year": "2023"
+  },
+  {
+   "id": 28,
+   "title": "What Matters in Southern New Mexico: community listening and information ecosystem assessment",
+   "source": "Organ Mountain News",
+   "year": "2026"
+  },
+  {
+   "id": 29,
+   "title": "Maryland Local News Ecosystem Study",
+   "source": "University of Maryland",
+   "year": "2024"
+  },
+  {
+   "id": 30,
+   "title": "Impact Architects, Local News & Information Ecosystems: Michigan and Detroit",
+   "source": "Impact Architects",
+   "year": "2024"
+  },
+  {
+   "id": 31,
+   "title": "Michigan Media Ecosystem Report",
+   "source": "The Pivot Fund",
+   "year": "2025"
+  },
+  {
+   "id": 32,
+   "title": "Minnesota's Local News Ecosystem Report",
+   "source": "Minnesota Journalism Center",
+   "year": "2024"
+  },
+  {
+   "id": 33,
+   "title": "Minnesota Community News Landscape Today",
+   "source": "The Pivot Fund",
+   "year": "2024"
+  },
+  {
+   "id": 34,
+   "title": "Breadth and Depth of Montana Local News Coverage",
+   "source": "Rutgers Computational Media Lab / LNIC / LOR Foundation",
+   "year": "2025"
+  },
+  {
+   "id": 35,
+   "title": "Special Report: Montana's Media Landscape",
+   "source": "LOR Foundation",
+   "year": ""
+  },
+  {
+   "id": 36,
+   "title": "What Makes for Robust Local News Provision? (with 2023 conference deck)",
+   "source": "Center for Cooperative Media",
+   "year": "2021"
+  },
+  {
+   "id": 37,
+   "title": "Montgomery County, PA: Latinx/Latino Information Ecosystem Assessment",
+   "source": "Listening Post Collective",
+   "year": ""
+  },
+  {
+   "id": 38,
+   "title": "Nebraska Local News Ecosystems Report",
+   "source": "University of Nebraska-Lincoln",
+   "year": "2024"
+  },
+  {
+   "id": 39,
+   "title": "New England News Ecosystem Scan",
+   "source": "Solutions Journalism Network",
+   "year": "2020"
+  },
+  {
+   "id": 40,
+   "title": "Impact Architects, Local News & Information Ecosystems: New Jersey",
+   "source": "Impact Architects",
+   "year": "2024"
+  },
+  {
+   "id": 41,
+   "title": "Assessing the Health of Local Journalism Ecosystems: Three New Jersey Communities (report and journal article)",
+   "source": "Napoli et al., Rutgers",
+   "year": "2015"
+  },
+  {
+   "id": 42,
+   "title": "Jersey Shore Information Needs Assessment",
+   "source": "Listening Post Collective",
+   "year": "2016"
+  },
+  {
+   "id": 43,
+   "title": "From Outlets to Coverage: Understanding New Jersey's Local News Landscape",
+   "source": "Rutgers Computational Media Lab / LNIC",
+   "year": "2026"
+  },
+  {
+   "id": 44,
+   "title": "The State of Ethnic and Community Media Serving New Jersey",
+   "source": "Center for Cooperative Media",
+   "year": ""
+  },
+  {
+   "id": 45,
+   "title": "Information Needs Assessments in Three New Jersey Communities",
+   "source": "Center for Cooperative Media",
+   "year": "2023"
+  },
+  {
+   "id": 46,
+   "title": "Advancing Sustainable, Reliable Journalism in New Mexico",
+   "source": "New Mexico First / SPJ Rio Grande",
+   "year": ""
+  },
+  {
+   "id": 47,
+   "title": "Impact Architects, Local News & Information Ecosystems: New Mexico",
+   "source": "Impact Architects",
+   "year": "2024"
+  },
+  {
+   "id": 48,
+   "title": "New Mexico Local News Ecosystem Report",
+   "source": "NM Local News Fund",
+   "year": "2025"
+  },
+  {
+   "id": 49,
+   "title": "Southern New Mexico News & Information Ecosystem Assessment",
+   "source": "NM Local News Fund",
+   "year": "2021"
+  },
+  {
+   "id": 50,
+   "title": "The Future of Local News in New York City",
+   "source": "Tow Center for Digital Journalism",
+   "year": ""
+  },
+  {
+   "id": 51,
+   "title": "Local News for Whom? A News Media Census of North Carolina",
+   "source": "UNC Center for Innovation and Sustainability in Local Media",
+   "year": ""
+  },
+  {
+   "id": 52,
+   "title": "Impact Architects, Local News & Information Ecosystems: North Carolina",
+   "source": "Impact Architects",
+   "year": "2024"
+  },
+  {
+   "id": 53,
+   "title": "Learning from North Carolina",
+   "source": "Democracy Fund",
+   "year": "2017"
+  },
+  {
+   "id": 54,
+   "title": "Más Información: Information Needs Assessment of Latino Immigrants in Oakland",
+   "source": "Listening Post Collective",
+   "year": "2018"
+  },
+  {
+   "id": 55,
+   "title": "Oklahoma's News Media Ecosystem: Phase II Research",
+   "source": "Oklahoma Media Center",
+   "year": "2023"
+  },
+  {
+   "id": 56,
+   "title": "Impact Architects, Local News & Information Ecosystems: Oklahoma",
+   "source": "Impact Architects",
+   "year": "2024"
+  },
+  {
+   "id": 57,
+   "title": "North Omaha Information Ecosystem Assessment",
+   "source": "Listening Post Collective",
+   "year": "2017"
+  },
+  {
+   "id": 58,
+   "title": "Lincoln County Information Assessment Report",
+   "source": "Agora Journalism Center",
+   "year": "2026"
+  },
+  {
+   "id": 59,
+   "title": "Assessing Oregon's Local News & Information Ecosystem",
+   "source": "Agora Journalism Center",
+   "year": "2022"
+  },
+  {
+   "id": 60,
+   "title": "Assessing Oregon's Local News & Information Ecosystem: What is Endangered, What is Emerging",
+   "source": "Agora Journalism Center",
+   "year": "2025"
+  },
+  {
+   "id": 61,
+   "title": "Being Informed: Information Needs and Habits of Philadelphia Residents",
+   "source": "Lenfest Institute / Annenberg",
+   "year": "2018"
+  },
+  {
+   "id": 62,
+   "title": "Informing Philadelphia: Strengths and Gaps in Local Media's Coverage of Critical Information Needs",
+   "source": "Theine and Verita, Media, Inequality, Change Center",
+   "year": ""
+  },
+  {
+   "id": 63,
+   "title": "Philadelphia's News Media System: Which Audiences Are Underserved?",
+   "source": "Neff, Popiel and Pickard, Journal of Communication",
+   "year": "2022"
+  },
+  {
+   "id": 64,
+   "title": "Exploring a Networked Journalism Collaborative in Philadelphia",
+   "source": "J-Lab",
+   "year": "2010"
+  },
+  {
+   "id": 65,
+   "title": "Getting Connected: Information Needs in Puerto Rico after Hurricane Maria",
+   "source": "Internews",
+   "year": "2017"
+  },
+  {
+   "id": 66,
+   "title": "San Antonio media landscape study",
+   "source": "News Revenue Hub",
+   "year": "2025"
+  },
+  {
+   "id": 67,
+   "title": "Local Voices on Local News (San Francisco)",
+   "source": "California Common Cause",
+   "year": "2024"
+  },
+  {
+   "id": 68,
+   "title": "Santa Barbara County News Needs: A Media Landscape Study",
+   "source": "Santa Barbara Landscape Report",
+   "year": "2025"
+  },
+  {
+   "id": 69,
+   "title": "The Stories Not Told: Information Needs of Siler City, North Carolina",
+   "source": "Fiona Morgan, I/S Journal",
+   "year": "2013"
+  },
+  {
+   "id": 70,
+   "title": "Vermont News & Information Ecosystem",
+   "source": "Impact Architects / Vermont Community Foundation",
+   "year": "2026"
+  },
+  {
+   "id": 71,
+   "title": "Central Virginia Information Ecosystem Assessment",
+   "source": "Listening Post Collective",
+   "year": "2026"
+  },
+  {
+   "id": 72,
+   "title": "Virginia Local News Ecosystem Study",
+   "source": "UVA Karsh Institute of Democracy / Virginia Humanities",
+   "year": ""
+  },
+  {
+   "id": 73,
+   "title": "From News Deserts to Nonprofit Resilience: Washington's Local News Ecosystem (PDF and web edition)",
+   "source": "Washington State University Murrow College",
+   "year": "2025"
+  },
+  {
+   "id": 74,
+   "title": "The Decline of Local News and Its Impact on Democracy",
+   "source": "League of Women Voters of Washington",
+   "year": ""
+  },
+  {
+   "id": 75,
+   "title": "Local News Landscape Study: Northeast Wisconsin",
+   "source": "Report to NE Wisconsin",
+   "year": ""
+  },
+  {
+   "id": 76,
+   "title": "Wisconsin Community News and Information Ecosystem Report",
+   "source": "The Pivot Fund",
+   "year": "2026"
+  },
+  {
+   "id": 77,
+   "title": "Community Information Needs and Habits in Wyoming",
+   "source": "Impact Architects / Wyoming Community Foundation",
+   "year": "2025"
+  },
+  {
+   "id": 78,
+   "title": "Yolo County News & Information Ecosystem",
+   "source": "Impact Architects / Yolo Local",
+   "year": "2025"
+  },
+  {
+   "id": 79,
+   "title": "Local News in a Digital Age (Denver, Macon, Sioux City)",
+   "source": "Pew Research Center",
+   "year": "2015"
+  }
+ ]
+}
