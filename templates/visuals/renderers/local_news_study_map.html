@@ -1,0 +1,183 @@
+{% load static %}
+{# A one-off renderer: where local news landscape studies have been done. #}
+{# States are shaded by the number of statewide studies, a studied county #}
+{# is filled, and a city is a circle sized by its studies. A study counts #}
+{# once in every place it covers, so a nine-place report adds one to nine #}
+{# places and the map's counts do not sum to the number of studies. The   #}
+{# table under the map lists every place with its studies, by type.       #}
+{#                                                                         #}
+{# The feed is one object (visuals/data/local_news_study_map.json, loaded  #}
+{# by the import_local_news_study_map command): places (kind -- state,     #}
+{# county, city or region; id -- state or county FIPS, else the name;      #}
+{# name; count; studies, the ids of its studies; lat and lon for a city or #}
+{# a region) and studies (id, title, source, year).                        #}
+{#                                                                         #}
+{# Chrome wears the console's tokens; the data colours are the LNIC theme's #}
+{# own (static/js/datadesk-chart.js): its blue ramp for the shading and its #}
+{# second series colour for the counties.                                   #}
+<figure class="dd-visual sm" id="sm">
+  {% if visual.config.title %}<h2 class="dd-title">{{ visual.config.title }}</h2>{% endif %}
+  {% if visual.config.subtitle %}<p class="dd-subtitle sm-sub">{{ visual.config.subtitle }}</p>{% endif %}
+  <div class="sm-legend" id="sm-legend"></div>
+  <div class="sm-mapwrap" id="sm-mapwrap" data-feed="{{ feed }}" data-geo="{% static 'geo/counties-10m.json' %}">
+    <svg id="sm-map" viewBox="0 0 975 610" role="img" aria-label="US map: states shaded by number of statewide studies, studied counties filled, cities as circles sized by number of studies"></svg>
+  </div>
+  <section class="sm-list">
+    <h3 class="sm-h3">Places and their studies</h3>
+    <div class="sm-filter" role="group" aria-label="Filter places by type">
+      <button type="button" data-kind="" aria-pressed="true">All</button>
+      <button type="button" data-kind="state" aria-pressed="false">States</button>
+      <button type="button" data-kind="county" aria-pressed="false">Counties</button>
+      <button type="button" data-kind="city" aria-pressed="false">Cities</button>
+    </div>
+    <div class="sm-tablebox"><table>
+      <thead><tr><th>Studies</th><th>Type</th><th>Place</th><th>Study, source and year</th></tr></thead>
+      <tbody id="sm-rows"></tbody>
+    </table></div>
+  </section>
+  <figcaption class="dd-footer">
+    <span class="dd-source">{% if visual.config.note %}Source: {{ visual.config.note }}{% endif %}
+      <span class="dd-version" hidden></span>
+    </span>
+  </figcaption>
+  <div id="sm-tip" hidden></div>
+</figure>
+<style>
+  .sm { --sm-1:#a8d8f2; --sm-2:#59bbeb; --sm-3:#00618f; --sm-4:#003a56; --sm-land:var(--surface-3); --sm-line:var(--surface);
+        --sm-county:#eb6834; --sm-city:var(--text); max-width:1060px; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sm {
+    --sm-1:#17506c; --sm-2:#2b86b3; --sm-3:#59bbeb; --sm-4:#c4e6f8; --sm-land:var(--surface-2); } }
+  :root[data-theme="dark"] .sm { --sm-1:#17506c; --sm-2:#2b86b3; --sm-3:#59bbeb; --sm-4:#c4e6f8; --sm-land:var(--surface-2); }
+  .sm .sm-sub { max-width:68ch; }
+  .sm .sm-legend { display:flex; flex-wrap:wrap; gap:6px 20px; align-items:center; font-size:var(--fs-xs); color:var(--text-2); margin:0 0 6px; }
+  .sm .sm-legend span { display:inline-flex; align-items:center; gap:5px; }
+  .sm .sm-legend b { font-weight:500; color:var(--text); }
+  .sm .sm-legend i { display:inline-block; width:16px; height:11px; border-radius:2px; }
+  .sm .sm-legend i.dot { border-radius:50%; background:var(--sm-city); }
+  .sm .sm-legend i.reg { width:11px; height:11px; border-radius:50%; border:1.5px dashed var(--text-2); }
+  .sm #sm-map { display:block; width:100%; height:auto; }
+  .sm .sm-state { stroke:var(--sm-line); stroke-width:1; stroke-linejoin:round; }
+  .sm .sm-county { fill:var(--sm-county); stroke:var(--sm-line); stroke-width:.8; stroke-linejoin:round; }
+  .sm .sm-city { fill:var(--sm-city); stroke:var(--sm-line); stroke-width:1.5; }
+  .sm .sm-region { fill:none; stroke:var(--text-2); stroke-width:1.5; stroke-dasharray:4 3; pointer-events:all; }
+  .sm .sm-hit { cursor:pointer; }
+  .sm .sm-hit:hover, .sm .sm-hit.on { stroke:var(--accent); stroke-width:2.5; }
+  .sm .sm-label { font:500 11px var(--font-sans); fill:var(--text); paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round; pointer-events:none; }
+  .sm .sm-inset { fill:none; stroke:var(--border); }
+  .sm .sm-insetlab { font:400 10px var(--font-sans); fill:var(--text-3); }
+  .sm .sm-list { margin-top:var(--s-4); font-size:var(--fs-sm); }
+  .sm .sm-h3 { margin:0 0 var(--s-2); font-size:var(--fs-lg); }
+  .sm .sm-filter { display:flex; flex-wrap:wrap; gap:6px; }
+  .sm .sm-filter button { font:500 var(--fs-xs) var(--font-sans); padding:4px 11px; border-radius:999px; border:1px solid var(--border-strong);
+                          background:var(--surface); color:var(--text); cursor:pointer; }
+  .sm .sm-filter button[aria-pressed="true"] { background:var(--text); color:var(--surface); border-color:var(--text); }
+  .sm .sm-filter button:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+  .sm .sm-tablebox { overflow-x:auto; margin-top:var(--s-2); }
+  .sm table { border-collapse:collapse; width:100%; min-width:520px; }
+  .sm th { text-align:left; font-weight:500; font-size:var(--fs-2xs); letter-spacing:.04em; text-transform:uppercase; color:var(--text-3); padding:5px 8px; border-bottom:1px solid var(--border); }
+  .sm td { padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+  .sm td.n { font-variant-numeric:tabular-nums; font-weight:600; }
+  .sm td.k, .sm .sm-src { color:var(--text-3); }
+  .sm td ul, #sm-tip ul { margin:0; padding-left:16px; }
+  #sm-tip { position:fixed; pointer-events:none; z-index:5; max-width:320px; background:var(--surface); color:var(--text); border:1px solid var(--border-strong);
+            border-radius:6px; padding:8px 10px; font:var(--fs-xs)/1.4 var(--font-sans); box-shadow:0 4px 16px rgba(0,0,0,.16); }
+  #sm-tip h3 { margin:0; font-size:var(--fs-sm); }
+  #sm-tip p { margin:0 0 4px; color:var(--text-2); }
+  #sm-tip .sm-src { color:var(--text-3); }
+</style>
+<script src="{% static 'js/d3.min.js' %}" defer></script>
+<script src="{% static 'js/topojson-client.min.js' %}" defer></script>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const root = document.getElementById("sm"), wrapEl = document.getElementById("sm-mapwrap");
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  let body, topo;
+  try {
+    [body, topo] = await Promise.all([fetch(wrapEl.dataset.feed).then((r) => r.json()), fetch(wrapEl.dataset.geo).then((r) => r.json())]);
+  } catch (e) { wrapEl.textContent = "Feed unavailable."; return; }
+  const D = body.data;
+  if (!D || !D.places || !D.studies) { wrapEl.textContent = "No data."; return; }
+  const v = root.querySelector(".dd-version");
+  if (v && body.version) { v.textContent = ` · v${body.version}`; v.hidden = false; }
+
+  const study = new Map(D.studies.map((s) => [s.id, s]));
+  const place = new Map(D.places.map((p) => [p.kind + ":" + p.id, p]));
+  const line = (id) => { const s = study.get(id); return s ? `${esc(s.title)} <span class="sm-src">· ${esc(s.source)}${s.year ? ", " + esc(s.year) : ""}</span>` : ""; };
+  const list = (p) => `<ul>${p.studies.map((id) => `<li>${line(id)}</li>`).join("")}</ul>`;
+
+  // ---- the table: the same places, for a reader who cannot use the map ------------------------------------------
+  const KIND = { state: "State", county: "County", city: "City", region: "Region" };
+  const rows = (kind) => { document.getElementById("sm-rows").innerHTML = D.places.filter((p) => !kind || p.kind === kind).map((p) =>
+    `<tr><td class="n">${p.count}</td><td class="k">${KIND[p.kind] || ""}</td><td>${esc(p.name)}</td><td>${list(p)}</td></tr>`).join(""); };
+  rows("");
+  const filters = root.querySelectorAll(".sm-filter button");
+  filters.forEach((b) => b.addEventListener("click", () => {
+    filters.forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+    rows(b.dataset.kind);
+  }));
+
+  // ---- the map --------------------------------------------------------------------------------------------------
+  const W = 975, H = 610, svg = d3.select("#sm-map");
+  const states = topojson.feature(topo, topo.objects.states).features;
+  const lower = { type: "FeatureCollection", features: states.filter((f) => +f.id <= 56) };
+  const proj = d3.geoAlbersUsa().fitExtent([[8, 8], [W - 8, H - 8]], lower), path = d3.geoPath(proj);
+  // four steps, and anything past four takes the darkest: the legend says "4+"
+  const shade = (n) => (n ? `var(--sm-${Math.min(n, 4)})` : "var(--sm-land)");
+  const countOf = (key) => (place.get(key) || { count: 0 }).count;
+
+  const T = document.getElementById("sm-tip");
+  function show(ev, p) {
+    T.innerHTML = `<h3>${esc(p.name)}</h3><p>${p.count} ${p.kind === "state" ? "statewide " : ""}${p.count === 1 ? "study" : "studies"}</p>${list(p)}`;
+    T.hidden = false;
+    const w = T.offsetWidth, h = T.offsetHeight;
+    T.style.left = Math.max(6, ev.clientX + 14 + w > innerWidth ? ev.clientX - w - 14 : ev.clientX + 14) + "px";
+    T.style.top = Math.max(6, ev.clientY + 14 + h > innerHeight ? ev.clientY - h - 14 : ev.clientY + 14) + "px";
+  }
+  const hide = () => { T.hidden = true; svg.selectAll(".on").classed("on", false); };
+  function wire(sel, get) {
+    sel.filter((d) => get(d)).classed("sm-hit", true)
+      .on("pointermove", (ev, d) => show(ev, get(d)))
+      .on("pointerleave", hide)
+      .on("click", function (ev, d) { ev.stopPropagation(); svg.selectAll(".on").classed("on", false); d3.select(this).classed("on", true); show(ev, get(d)); });
+  }
+  document.addEventListener("click", hide);
+
+  wire(svg.append("g").selectAll("path").data(lower.features).join("path").attr("class", "sm-state").attr("d", path)
+    .attr("fill", (d) => shade(countOf("state:" + d.id))), (d) => place.get("state:" + d.id));
+
+  // Puerto Rico is outside the Albers USA projection: its own small frame, in the Atlantic off Georgia
+  const pr = states.find((f) => f.id === "72");
+  if (pr) {
+    const ppath = d3.geoPath(d3.geoMercator().fitExtent([[878, 490], [958, 524]], pr));
+    svg.append("rect").attr("class", "sm-inset").attr("x", 868).attr("y", 468).attr("width", 100).attr("height", 62).attr("rx", 4);
+    svg.append("text").attr("class", "sm-insetlab").attr("x", 874).attr("y", 481).text("Puerto Rico");
+    wire(svg.append("g").selectAll("path").data([pr]).join("path").attr("class", "sm-state").attr("d", ppath)
+      .attr("fill", shade(countOf("state:72"))), () => place.get("state:72"));
+  }
+
+  const studied = new Set(D.places.filter((p) => p.kind === "county").map((p) => p.id));
+  const counties = topojson.feature(topo, topo.objects.counties).features.filter((f) => studied.has(String(f.id)));
+  wire(svg.append("g").selectAll("path").data(counties).join("path").attr("class", "sm-county").attr("d", path), (d) => place.get("county:" + d.id));
+
+  // largest first, so a small city is drawn over a large one and can still be reached
+  const pts = D.places.filter((p) => p.lat != null).map((p) => ({ p, xy: proj([p.lon, p.lat]) })).filter((d) => d.xy).sort((a, b) => b.p.count - a.p.count);
+  const most = d3.max(pts.filter((d) => d.p.kind === "city"), (d) => d.p.count) || 1;
+  const rad = d3.scaleSqrt().domain([1, Math.max(2, most)]).range([4, 11]);
+  wire(svg.append("g").selectAll("circle").data(pts).join("circle").attr("class", (d) => (d.p.kind === "region" ? "sm-region" : "sm-city"))
+    .attr("cx", (d) => d.xy[0]).attr("cy", (d) => d.xy[1]).attr("r", (d) => (d.p.kind === "region" ? 16 : rad(d.p.count))), (d) => d.p);
+
+  // named on the map: only the cities with three or more, where a number adds something the circle does not
+  svg.append("g").selectAll("text").data(pts.filter((d) => d.p.kind === "city" && d.p.count >= 3)).join("text").attr("class", "sm-label")
+    .attr("x", (d) => d.xy[0] + (d.xy[0] > W * 0.8 ? 14 : -rad(d.p.count) - 4)).attr("y", (d) => d.xy[1] + (d.xy[0] > W * 0.8 ? 14 : -6))
+    .attr("text-anchor", (d) => (d.xy[0] > W * 0.8 ? "start" : "end")).text((d) => `${d.p.name.split(",")[0]} ${d.p.count}`);
+
+  const sw = (n) => `<i style="background:var(--sm-${n})"></i>${n}${n === 4 ? "+" : ""}`;
+  const dotOf = (n) => `<i class="dot" style="width:${2 * rad(n)}px;height:${2 * rad(n)}px"></i>${n}`;
+  document.getElementById("sm-legend").innerHTML =
+    `<span><b>Statewide studies</b> ${[1, 2, 3, 4].map(sw).join(" ")}</span>
+     <span><i style="background:var(--sm-county)"></i><b>County studied</b></span>
+     <span><b>City studies</b> ${[...new Set([1, Math.min(3, most), most])].map(dotOf).join(" ")}</span>
+     ${pts.some((d) => d.p.kind === "region") ? '<span><i class="reg"></i><b>Multi-state region</b></span>' : ""}`;
+  root.dataset.ready = "1";
+});
+</script>
