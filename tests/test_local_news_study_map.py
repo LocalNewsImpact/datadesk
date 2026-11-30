@@ -47,6 +47,17 @@ def test_every_place_names_studies_that_are_listed():
     assert {i for p in data["places"] for i in p["studies"]} == known
 
 
+def test_every_study_links_to_our_copy_and_only_to_the_web():
+    """The table links each study to its PDF in the shared Drive and, where
+    one was found, to the publisher's own page. Nothing else may be an
+    address: the renderer writes these into href."""
+    data = json.loads(DATA.read_text(encoding="utf-8"))
+    for study in data["studies"]:
+        assert study["pdf"].startswith("https://drive.google.com/file/d/")
+        assert study["url"] == "" or study["url"].startswith(("https://", "http://"))
+    assert len({s["pdf"] for s in data["studies"]}) == len(data["studies"])
+
+
 def test_loading_twice_takes_one_snapshot(admin):
     assert "snapshot v1" in _load(admin)
     assert "unchanged at v1" in _load(admin)

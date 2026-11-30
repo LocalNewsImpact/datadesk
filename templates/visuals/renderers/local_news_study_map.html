@@ -10,7 +10,8 @@
 {# by the import_local_news_study_map command): places (kind -- state,     #}
 {# county, city or region; id -- state or county FIPS, else the name;      #}
 {# name; count; studies, the ids of its studies; lat and lon for a city or #}
-{# a region) and studies (id, title, source, year).                        #}
+{# a region) and studies (id, title, source, year; url, the publisher's    #}
+{# own page for it, where one was found; pdf, our copy).                   #}
 {#                                                                         #}
 {# Chrome wears the console's tokens; the data colours are the LNIC theme's #}
 {# own (static/js/datadesk-chart.js): its blue ramp for the shading and its #}
@@ -78,6 +79,8 @@
   .sm td { padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
   .sm td.n { font-variant-numeric:tabular-nums; font-weight:600; }
   .sm td.k, .sm .sm-src { color:var(--text-3); }
+  .sm td a { color:var(--accent); text-decoration:underline; text-underline-offset:2px; }
+  .sm td a:hover { color:var(--accent-hover); }
   .sm td ul, #sm-tip ul { margin:0; padding-left:16px; }
   #sm-tip { position:fixed; pointer-events:none; z-index:5; max-width:320px; background:var(--surface); color:var(--text); border:1px solid var(--border-strong);
             border-radius:6px; padding:8px 10px; font:var(--fs-xs)/1.4 var(--font-sans); box-shadow:0 4px 16px rgba(0,0,0,.16); }
@@ -102,13 +105,22 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const study = new Map(D.studies.map((s) => [s.id, s]));
   const place = new Map(D.places.map((p) => [p.kind + ":" + p.id, p]));
-  const line = (id) => { const s = study.get(id); return s ? `${esc(s.title)} <span class="sm-src">· ${esc(s.source)}${s.year ? ", " + esc(s.year) : ""}</span>` : ""; };
-  const list = (p) => `<ul>${p.studies.map((id) => `<li>${line(id)}</li>`).join("")}</ul>`;
+  // Only an http(s) address becomes a link: the list is a file anybody on the team can edit.
+  const web = (u) => (/^https?:\/\//i.test(u || "") ? esc(u) : "");
+  const out = (u, text) => `<a href="${u}" target="_blank" rel="noopener">${text}</a>`;
+  // `links` is off in the tooltip, which cannot be clicked: a link there would only look like one.
+  const line = (id, links) => {
+    const s = study.get(id);
+    if (!s) return "";
+    const url = links && web(s.url), pdf = links && web(s.pdf);
+    return `${url ? out(url, esc(s.title)) : esc(s.title)} <span class="sm-src">· ${esc(s.source)}${s.year ? ", " + esc(s.year) : ""}</span>${pdf ? ` · ${out(pdf, "PDF")}` : ""}`;
+  };
+  const list = (p, links) => `<ul>${p.studies.map((id) => `<li>${line(id, links)}</li>`).join("")}</ul>`;
 
   // ---- the table: the same places, for a reader who cannot use the map ------------------------------------------
   const KIND = { state: "State", county: "County", city: "City", region: "Region" };
   const rows = (kind) => { document.getElementById("sm-rows").innerHTML = D.places.filter((p) => !kind || p.kind === kind).map((p) =>
-    `<tr><td class="n">${p.count}</td><td class="k">${KIND[p.kind] || ""}</td><td>${esc(p.name)}</td><td>${list(p)}</td></tr>`).join(""); };
+    `<tr><td class="n">${p.count}</td><td class="k">${KIND[p.kind] || ""}</td><td>${esc(p.name)}</td><td>${list(p, true)}</td></tr>`).join(""); };
   rows("");
   const filters = root.querySelectorAll(".sm-filter button");
   filters.forEach((b) => b.addEventListener("click", () => {
