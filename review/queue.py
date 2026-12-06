@@ -1401,21 +1401,57 @@ def hash_joins_for_the_queue():
         yield
 
 
-def queued(params, user):
-    """The queue itself: longest captures first.
+#: The orders the queue can be read in: (key, label, order_by fields).
+#:
+#: PUBLISHER IS THE DEFAULT (2026-12-06). It was longest-first, on the
+#: reasoning that the wrongly flagged articles are the long ones. A reviewer
+#: works a publisher at a time: the same widget credit taken as a byline,
+#: the same syndication line, the same paywall are one decision made forty
+#: times, and length scatters those forty rows across the queue. Length is
+#: still offered.
+#:
+#: Within a publisher the newest story is first; every order ends on `id`
+#: so the pages of a paginated queue do not shuffle between requests.
+SORTS = (
+    (
+        "publisher",
+        "Publisher",
+        ("candidate_link__source__canonical_name", "-publish_date", "id"),
+    ),
+    ("date", "Date, newest first", ("-publish_date", "-created_at", "id")),
+    ("date_asc", "Date, oldest first", ("publish_date", "created_at", "id")),
+    ("headline", "Headline", ("title", "id")),
+    ("byline", "Byline", ("author", "title", "id")),
+    ("length", "Length, longest first", ("-text_length", "-created_at", "id")),
+)
+DEFAULT_SORT = "publisher"
+_SORT_FIELDS = {key: fields for key, _label, fields in SORTS}
 
-    Length descending is the useful default — the wrongly flagged
-    articles are the long ones, and putting them on the first page is the
-    point of the queue.
-    """
+
+def sort_of(params) -> str:
+    """The order asked for, or the default where none or an unknown one is."""
+    asked = params.get("sort") or ""
+    return asked if asked in _SORT_FIELDS else DEFAULT_SORT
+
+
+def queued(params, user):
+    """The queue itself, in the order asked for (`SORTS`)."""
+    from django.db.models import F as _F
+
     qs = _population(_apply_common(base_queryset(user), params), params)
     band = params.get("band")
     if band in BAND_BOUNDS:
         qs = _apply_band(qs, band)
-    # `text_length` is a column with a descending index, so "longest
-    # first" is an index scan. It used to be computed per row, which read
-    # every body in the population to rank the first page: 16.8s, now 1s.
-    return qs.order_by("-text_length", "-created_at")
+    order = []
+    for field in _SORT_FIELDS[sort_of(params)]:
+        # A story with no date, no byline or no publisher goes last in
+        # either direction, not first: Postgres puts NULL first on a
+        # descending sort, which would open the date order on undated rows.
+        if field.startswith("-"):
+            order.append(_F(field[1:]).desc(nulls_last=True))
+        else:
+            order.append(_F(field).asc(nulls_last=True))
+    return qs.order_by(*order)
 
 
 def _answered_with(qs, verb):
