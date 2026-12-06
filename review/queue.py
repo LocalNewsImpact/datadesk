@@ -251,13 +251,6 @@ SENTENCE_HEADLINE = (
 )
 
 
-#: A URL path segment that is the publisher's obituary section:
-#: /obituaries/, /obituary/, /obits/, /obit/, /death-notices/, also with a
-#: suffix on the segment (/obituaries-news/). A segment, so a story slugged
-#: "...-obituary-policy-changes" under /news/ is not one.
-OBITUARY_SECTION_PATH = r"/(obituar(y|ies)|obits?|death-?notices?)[^/]*/"
-
-
 def _evidence_mentions(keys):
     """A Q matching telemetry whose evidence names any of these keys.
 
@@ -698,18 +691,20 @@ def _case_q(case):
         # story about a death is a sentence, and a sentence has a
         # lowercase word in it. See SENTENCE_HEADLINE for the measurement.
         #
-        # UNLESS THE PUBLISHER FILED IT UNDER OBITUARIES.
+        # UNLESS THE PIPELINE ALREADY MATCHED THE URL.
         #
         # "Death notices for Jan. 10, 2026" and "St. Louis obituaries for
         # February 11" are sentences, and they are obituaries: the page is
-        # at /obituaries/. The publisher's own section is not a guess, so
-        # there is nothing for a reviewer to add. 217 of the 498 Missouri
-        # obituaries this case surfaced on 2026-12-06 sat under such a path
-        # (34 of 59 in March).
+        # at /obituaries/, and the crawler's detector recorded exactly that
+        # as `url` evidence when it made the call. The queue asks the
+        # pipeline's finding rather than judging the path again with a rule
+        # of its own -- a second rule here is a second answer, and the two
+        # drift. 228 of the 498 Missouri obituaries this case surfaced on
+        # 2026-12-06 carried the pipeline's URL match.
         return (
             Q(status=CASE_STATUS[DOUBTED_CONTENT_TYPE])
             & Q(title__regex=SENTENCE_HEADLINE)
-            & ~Q(url__iregex=OBITUARY_SECTION_PATH)
+            & ~_evidence_mentions(["url"])
         )
     return Q()
 
