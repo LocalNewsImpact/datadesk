@@ -111,3 +111,74 @@ class TestWhatItWrites:
         assert decision.verb == FETCH_AGAIN
         assert decision.wrote["link_status"] == REFETCH_LINK_STATUS
         assert decision.wrote["previous_link_status"] == "not_article"
+
+
+@pytest.mark.django_db(databases=["default", "crawler"])
+class TestHousekeepingIsToldToFetchIt:
+    """A rewind alone waits in the general extraction queue, which for a
+    dataset whose scheduled pipeline is suspended is forever. The targeted run
+    only serves what `pipeline_rework` names."""
+
+    def _rows(self, link_id):
+        from explorer.models import PipelineRework
+
+        return list(
+            PipelineRework.objects.filter(record_id=link_id).values(
+                "record_type", "stage", "reason", "requested_by", "done_at"
+            )
+        )
+
+    def test_fetch_again_flags_the_link_for_the_extract_stage(
+        self, reviewer, crawler_schema
+    ):
+        record(
+            _article("h1"),
+            decision=FETCH_AGAIN,
+            stage=EXTRACTION,
+            user=reviewer,
+            reason="the capture is empty",
+        )
+        rows = self._rows("ch1")
+        assert len(rows) == 1
+        assert rows[0]["record_type"] == "candidate_link"
+        assert rows[0]["stage"] == "extract"
+        assert rows[0]["reason"] == "refetch: the capture is empty"
+        assert rows[0]["requested_by"] == "ed@localnewsimpact.org"
+        assert rows[0]["done_at"] is None
+
+    def test_a_logged_in_fetch_is_flagged_the_same_way(self, reviewer, crawler_schema):
+        record(
+            _article("h2", logs_in=True),
+            decision=FETCH_LOGGED_IN,
+            stage=EXTRACTION,
+            user=reviewer,
+        )
+        assert [r["stage"] for r in self._rows("ch2")] == ["extract"]
+
+    def test_a_link_already_owed_a_fetch_is_not_flagged_twice(
+        self, reviewer, crawler_schema
+    ):
+        from explorer.models import PipelineRework
+
+        article = _article("h3")
+        PipelineRework.objects.create(
+            record_type="candidate_link",
+            record_id="ch3",
+            stage="extract",
+            reason="earlier",
+            requested_by="someone",
+        )
+        record(article, decision=FETCH_AGAIN, stage=EXTRACTION, user=reviewer)
+        assert len(self._rows("ch3")) == 1
+
+    def test_the_flag_is_an_audited_write(self, reviewer, crawler_schema):
+        from audit.models import AuditLogEntry
+
+        record(_article("h4"), decision=FETCH_AGAIN, stage=EXTRACTION, user=reviewer)
+        entry = AuditLogEntry.objects.filter(action="review:refetch").latest("id")
+        assert entry.target_table == "pipeline_rework"
+        assert entry.actor == reviewer
+
+    def test_another_decision_flags_nothing(self, reviewer, crawler_schema):
+        record(_article("h5"), decision=ACCEPT, stage=EXTRACTION, user=reviewer)
+        assert self._rows("ch5") == []

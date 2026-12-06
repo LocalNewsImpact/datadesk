@@ -629,7 +629,58 @@ def _ask_for_the_page_again(article, *, user, reason, logged_in):
     }
     link.status = REFETCH_LINK_STATUS
     link.save(update_fields=["status"])
+    _owe_a_fetch(link, user=user, reason=note["reason"])
     return note
+
+
+def _owe_a_fetch(link, *, user, reason):
+    """Flag the rewound link for housekeeping, unless it already is.
+
+    A rewind alone puts the link at `refetch`, which the GENERAL extraction
+    queue serves -- beside every other link waiting to be fetched, and only
+    when somebody runs a full extraction for that dataset. Housekeeping, which
+    runs six times a day and serves only what is flagged in `pipeline_rework`,
+    never saw it: a reviewer's "Fetch again" on a Mizzou story did nothing
+    until an extraction was started by hand, because that dataset's scheduled
+    pipeline is suspended.
+
+    With the row, the next housekeeping run fetches the page, and then
+    classifies and enriches the article through the flag it inherits from its
+    link (MizzouNewsCrawler src/pipeline/rework.py, which learned the `refetch`
+    status in #755). One outstanding row per link: asking twice is the same
+    ask, and the crawler's partial unique index would refuse the second.
+    """
+    from lnic_contracts import pipeline_rework as _rework
+
+    from explorer.models import PipelineRework
+    from review.services import audited_create
+
+    if user is None:
+        # An audited write needs somebody to attribute it to. Without one the
+        # rewind still stands and the general queue still serves it.
+        return None
+    outstanding = PipelineRework.objects.filter(
+        record_type=_rework.CANDIDATE_LINK,
+        record_id=str(link.id),
+        stage=_rework.EXTRACT,
+        done_at__isnull=True,
+    ).exists()
+    if outstanding:
+        return None
+    return audited_create(
+        user,
+        [
+            PipelineRework(
+                record_type=_rework.CANDIDATE_LINK,
+                record_id=str(link.id),
+                stage=_rework.EXTRACT,
+                reason=f"refetch: {reason}",
+                requested_by=_who(user),
+            )
+        ],
+        action="review:refetch",
+        reason="a reviewer asked for the page to be fetched again",
+    )
 
 
 def _who(user) -> str:
