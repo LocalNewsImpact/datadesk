@@ -105,6 +105,11 @@ def declared_flags():
             "Called not an article with no reason recorded",
         ),
         ("doubted_type", "The detector barely believed its own call"),
+        ("rejected_in_review", "Rejected in review after the content gate passed it"),
+        (
+            "stopped_after_gate_passed",
+            "Taken out after enrichment with no reason recorded",
+        ),
         ("flagged", ""),
     ):
         seen.setdefault(flag, hint)

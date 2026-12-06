@@ -690,8 +690,21 @@ def _case_q(case):
         # The headline separates them. An obituary headline is a name; a
         # story about a death is a sentence, and a sentence has a
         # lowercase word in it. See SENTENCE_HEADLINE for the measurement.
-        return Q(status=CASE_STATUS[DOUBTED_CONTENT_TYPE]) & Q(
-            title__regex=SENTENCE_HEADLINE
+        #
+        # UNLESS THE PIPELINE ALREADY MATCHED THE URL.
+        #
+        # "Death notices for Jan. 10, 2026" and "St. Louis obituaries for
+        # February 11" are sentences, and they are obituaries: the page is
+        # at /obituaries/, and the crawler's detector recorded exactly that
+        # as `url` evidence when it made the call. The queue asks the
+        # pipeline's finding rather than judging the path again with a rule
+        # of its own -- a second rule here is a second answer, and the two
+        # drift. 228 of the 498 Missouri obituaries this case surfaced on
+        # 2026-12-06 carried the pipeline's URL match.
+        return (
+            Q(status=CASE_STATUS[DOUBTED_CONTENT_TYPE])
+            & Q(title__regex=SENTENCE_HEADLINE)
+            & ~_evidence_mentions(["url"])
         )
     return Q()
 
@@ -869,6 +882,37 @@ def _words(flag, hint):
     return (label, revised)
 
 
+def _after_the_gate_passed(article, gate):
+    """(flag, hint) for a row the content gate passed and something later
+    took out of the pipeline.
+
+    The later decision is read from `articles.metadata.review_decided`,
+    where each answered question is recorded with its decision and time.
+    The most recent rejection is the one that produced the present status.
+    """
+    decided = (getattr(article, "metadata", None) or {}).get("review_decided") or {}
+    rejections = sorted(
+        (
+            (str(entry.get("at") or ""), str(entry.get("claim") or ""))
+            for entry in decided.values()
+            if isinstance(entry, dict) and entry.get("decision") == "reject"
+        ),
+        reverse=True,
+    )
+    passed = f'The content gate had passed it: "{gate}"'
+    if rejections:
+        at, claim = rejections[0]
+        was = f" when it was {claim.replace('_', ' ')}" if claim else ""
+        return (
+            "rejected_in_review",
+            f"Rejected in review on {at[:10]}{was}. {passed}",
+        )
+    return (
+        "stopped_after_gate_passed",
+        f"Taken out after enrichment with no reason recorded. {passed}",
+    )
+
+
 def flag_of(article):
     """(flag, hint) for a row: what it was flagged as, and what that means.
 
@@ -888,8 +932,21 @@ def flag_of(article):
         )
 
     gate = getattr(article, "enr_gate_reason", "") or ""
-    if gate:
+    if gate and getattr(article, "enr_is_news", None) is not True:
         return _words(gate, "Enrichment's content gate stopped it")
+    if gate:
+        # THE GATE PASSED THIS ONE. Its reason is why it was let through.
+        #
+        # The reason is stored for every article the gate reads, whichever
+        # way it ruled. Shown under "the gate stopped it" on a story the
+        # gate passed, the row read "Sports story content clearly present /
+        # Enrichment's content gate stopped it" (SEMO Baseball wins
+        # 12th-straight versus UT Martin, 2026-12-06): enriched on 21 August,
+        # then rejected by a reviewer on 26 September. 89 `not_article` rows
+        # were in that state. What stopped the story is the later decision,
+        # so that is what is named, with the gate's words kept as what it
+        # had said.
+        return _words(*_after_the_gate_passed(article, gate))
 
     # Imported here rather than at module scope: dispositions imports this
     # module for its vocabulary, and a top-level import would close the
