@@ -608,6 +608,8 @@ def queue(request):
         # that narrows the page has to be on the page.
         "day_windows": review_queue.DAY_WINDOWS,
         "default_days": str(review_queue.DEFAULT_DAYS),
+        "sorts": [(key, label) for key, label, _fields in review_queue.SORTS],
+        "sort": review_queue.sort_of(params),
         "bands": [],
         "cases": [],
         # What the last submission did. Written to the session by

@@ -274,9 +274,10 @@ def test_unknown_case_is_ignored_rather_than_erroring(client, viewer, flagged):
 # --- the length bands -------------------------------------------------------
 
 
-def test_longest_captures_come_first(client, viewer, flagged):
+def test_longest_captures_come_first_when_asked(client, viewer, flagged):
     # Ordering, over the whole fixture set rather than the narrowed view.
-    content = client.get(URL, {"all": "1"}).content.decode()
+    # Length was the default until 2026-12-06; it is now `sort=length`.
+    content = client.get(URL, {"all": "1", "sort": "length"}).content.decode()
     positions = [
         content.index("Local firm wins a contract in Berlin"),
         content.index("County budget hearing draws a crowd"),
