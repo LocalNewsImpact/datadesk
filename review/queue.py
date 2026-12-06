@@ -730,6 +730,41 @@ def _flagged_q(cases=None):
 TEXT_LENGTH = F("text_length")
 
 
+def with_the_pipeline():
+    """A Q matching a story the pipeline has been asked to work on again.
+
+    Its link is rewound for a re-fetch, or an open `pipeline_rework` row
+    names the story or its link. Both are the crawler's own records of work
+    it owes; nothing here decides what counts.
+
+    Such a story has no question in it for a reviewer: the answer is
+    already on its way. On 2026-12-06 the extraction queue listed 724
+    Missouri paywall stubs whose re-fetch was queued, and the geography
+    queue 713 of the same stories -- most of each queue.
+
+    It comes back by itself if the pipeline's second attempt still leaves
+    it flagged: the row closes, the link leaves `refetch`, and the story
+    matches its case again.
+    """
+    from django.db.models import Exists, OuterRef
+
+    from explorer.models import PipelineRework
+
+    owed = PipelineRework.objects.filter(done_at__isnull=True)
+    return (
+        Q(candidate_link__status="refetch")
+        | Q(Exists(owed.filter(record_type="article", record_id=OuterRef("pk"))))
+        | Q(
+            Exists(
+                owed.filter(
+                    record_type="candidate_link",
+                    record_id=OuterRef("candidate_link_id"),
+                )
+            )
+        )
+    )
+
+
 def base_queryset_unscoped():
     """The flagged rows, before anyone's access narrows them.
 
@@ -750,6 +785,7 @@ def base_queryset_unscoped():
             enr_present=F("enrichment__article_id"),
         )
         .filter(_flagged_q())
+        .exclude(with_the_pipeline())
     )
 
 
@@ -775,7 +811,8 @@ def base_queryset(user):
             # all of them null.
             enr_present=F("enrichment__article_id"),
         )
-        .filter(_flagged_q()),
+        .filter(_flagged_q())
+        .exclude(with_the_pipeline()),
         user,
         WRITE,
     )

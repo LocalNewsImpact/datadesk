@@ -124,6 +124,13 @@ def needs_geography(dataset=None, since=None, until=None, county=None, newsroom=
         | Q(enrichment__geo_skip_reason__in=REVIEWABLE_SKIPS)
     ).exclude(enrichment__geo_skip_reason=ANSWERED_NOT_MISSING)
 
+    # A story being re-collected has no geography question yet: the
+    # pipeline places it when the text comes back. The rule is the review
+    # queue's, read from the crawler's own records (`with_the_pipeline`).
+    from review.queue import with_the_pipeline
+
+    rows = rows.exclude(with_the_pipeline())
+
     if dataset:
         # BY SLUG, THROUGH THE DATASET. `articles.dataset_id` holds the
         # dataset's UUID and the filter bar offers slugs, so
