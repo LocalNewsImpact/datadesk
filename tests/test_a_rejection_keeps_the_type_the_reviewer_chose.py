@@ -171,6 +171,19 @@ def test_a_later_discovery_answer_overrules_an_earlier_rejection(corpus):
     assert _wanted(reconcile.build_plan(), "a9") == set()
 
 
+def test_a_link_waiting_to_be_fetched_again_is_left_to_extraction(corpus):
+    """KOLR's "Greene County pursuit ends" was queued for a re-fetch at
+    00:53 on 2026-12-07; the 02:30 run moved its link back to `article`, and
+    the crawler closed the request unfetched."""
+    from explorer.models import CandidateLink
+
+    _article(corpus, "c1", "enrichment_skipped")
+    CandidateLink.objects.filter(id="cl-c1").update(status="refetch")
+    _decide("discovery", "cl-c1", "story", value="news", at=SEPT)
+    plan = reconcile.build_plan()
+    assert not [c for c in plan.changes if c.pk == "cl-c1"]
+
+
 def test_a_kept_type_is_not_moved_again_the_next_night(corpus):
     """The 8-and-14 a night the reconciler reported for weeks was the same
     columns and obituaries moved back and forth."""

@@ -44,6 +44,10 @@ REJECTED = "not_article"
 #: nothing. See docs/PIPELINE_STATES.md.
 FETCHABLE_LINK = "article"
 
+#: A link rewound for another fetch. Extraction serves it and writes the
+#: status the new capture earns; nothing here moves it.
+from review.dispositions import REFETCH_LINK_STATUS as REFETCH_LINK  # noqa: E402
+
 #: What classification selects (`analyze` defaults to
 #: `['cleaned','local']`). There is no article status meaning "clean me
 #: again" -- cleaning happens inside extraction and `cleaned` is its
@@ -425,6 +429,14 @@ def plan_kind_mismatch(plan):
         link = links.get(link_id)
         if link is None:
             plan.refuse(link_id, "link no longer exists")
+            continue
+        if link.status == REFETCH_LINK:
+            # A fetch somebody asked for and extraction has not made yet.
+            # Moving the link to `article` cancels it: the article already
+            # exists, so extraction no longer serves the link and the
+            # crawler closes its request unfetched. KOLR's "Greene County
+            # pursuit ends" and two others were cancelled that way on
+            # 2026-12-07, two hours after they were queued.
             continue
         verdict = discovery_verdict.build(
             verdict=discovery_verdict.IS_A_STORY, kind=kind, decided_by=""
