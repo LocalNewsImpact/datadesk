@@ -222,6 +222,30 @@ def _decisions(queue, verbs=None):
     return rows
 
 
+def _decided_at(queue):
+    """When each subject in a queue was last decided about.
+
+    The two queues ask about the same story from two ends -- discovery
+    about the link, extraction about the article -- and a person can answer
+    both. The later answer is the one they hold now. A rule that reads one
+    queue and acts on the article must give way where the other queue has
+    a later answer, or each rule enforces its own queue's verdict and the
+    two overwrite each other night after night.
+
+    Measured 2026-12-07: "Missouri lawmaker proposes repeal of stadium tax
+    credit" was called not a story in discovery on 09-09 and restored as a
+    story in the extraction queue on 09-13. The discovery rule retracted it
+    again on 12-07, the first night it was anywhere but `not_article`.
+    """
+    return {row.subject_id: row.decided_at for row in _decisions(queue)}
+
+
+def _answered_later(at, other, key):
+    """Whether the other queue's answer about `key` is newer than `at`."""
+    later = other.get(key)
+    return later is not None and at is not None and later > at
+
+
 def plan_not_a_story(plan):
     """A URL that should never have been fetched, and everything
     downstream of it.
@@ -234,13 +258,20 @@ def plan_not_a_story(plan):
     """
     from explorer.models import Article
 
-    decided = [row.subject_id for row in _decisions("discovery", ["not_story"])]
+    decided = {
+        row.subject_id: row.decided_at for row in _decisions("discovery", ["not_story"])
+    }
     if not decided:
         return
-    for article in Article.objects.filter(candidate_link_id__in=decided).only(
-        "id", "status"
+    in_extraction = _decided_at("extraction")
+    for article in Article.objects.filter(candidate_link_id__in=list(decided)).only(
+        "id", "status", "candidate_link_id"
     ):
         if article.status == REJECTED:
+            continue
+        if _answered_later(
+            decided.get(article.candidate_link_id), in_extraction, article.id
+        ):
             continue
         plan.add(
             "article",
@@ -252,28 +283,113 @@ def plan_not_a_story(plan):
         )
 
 
-def plan_rejected_in_extraction(plan):
-    """Same treatment, from the other queue.
+#: Statuses that put a record back INTO the pipeline. A decision that wrote
+#: one handed the record to a stage, and whatever that stage writes next is
+#: the pipeline doing what was asked, not a contradiction of the reviewer.
+#: Only a retraction nobody decided on is undone. `paused` is where
+#: re-extraction looks.
+BACK_INTO_THE_PIPELINE = {
+    CLASSIFIABLE: "classify",
+    "local": "classify",
+    "labeled": "enrich",
+    "paused": None,
+}
 
-    The urgent ones are those at `labeled`: they are queued to be
-    enriched, so every day this does not run is a day the pipeline may
-    spend money on something a person already rejected.
+
+def _status_decided(row):
+    """The status an extraction-queue decision settled on, or None.
+
+    `after` is what the decision wrote: the status the reviewer's chosen
+    type becomes (`wire`, `opinion`, `obituary`, `enrichment_skipped`, ...),
+    a rewind, or `not_article`. A rejection recorded before types existed
+    carries no `after` and still means `not_article`.
+
+    None for a decision that asked for the page to be fetched again: the
+    status then is whatever the new capture earns, and extraction writes
+    it.
+    """
+    wrote = row.wrote or {}
+    if wrote.get("link_status"):
+        return None
+    if row.after:
+        return row.after
+    return REJECTED if row.verb == "reject" else None
+
+
+def plan_rejected_in_extraction(plan):
+    """What the extraction queue decided an article is, kept.
+
+    The reviewer rejects a claim and says, in the list beside the verb,
+    what the article actually is. The status that type becomes is written
+    at decision time and recorded as the decision's `after`. This rule
+    enforced `not_article` on every rejection instead, whatever the type:
+    1,466 articles a reviewer called wire, opinion, an obituary, a
+    paywalled stub or a garbage body sat at `not_article` on 2026-12-07,
+    48 of the stubs out of the export. On 12-07 alone it retracted 233
+    decided the day before (125 wire, 54 columns, 22 obituaries).
+
+    Two kinds of decided status are kept differently:
+
+      - a kind the pipeline never moves on from (`wire`, `opinion`,
+        `obituary`, `enrichment_skipped`, `not_article`, ...) is enforced
+        whatever the record now says, except that a stub ruling is not
+        contradicted by a re-fetch that got the story: both statuses are
+        published, and the full story is the better of the two;
+      - a status that hands the record back to the pipeline (`cleaned`,
+        `labeled`, `paused`) is restored only from `not_article`, a
+        retraction nobody decided on. Anything else there is the stage
+        doing its work.
+
+    A `restore` is read the same way: it rewinds, so it falls in the
+    second group.
     """
     from explorer.models import Article
 
-    decided = [row.subject_id for row in _decisions("extraction", ["reject"])]
-    if not decided:
+    decided = {row.subject_id: row for row in _decisions("extraction")}
+    rows = {
+        pk: row
+        for pk, row in decided.items()
+        if row.verb in ("reject", "restore") and _status_decided(row)
+    }
+    if not rows:
         return
-    for article in Article.objects.filter(id__in=decided).only("id", "status"):
-        if article.status == REJECTED:
+    in_discovery = _decided_at("discovery")
+    for article in Article.objects.filter(id__in=list(rows)).only(
+        "id", "status", "candidate_link_id"
+    ):
+        row = rows[article.id]
+        if _answered_later(row.decided_at, in_discovery, article.candidate_link_id):
+            continue
+        wanted = _status_decided(row)
+        kind = (row.wrote or {}).get("content_type") or row.value or ""
+        if wanted in BACK_INTO_THE_PIPELINE:
+            if article.status != REJECTED:
+                continue
+            plan.add(
+                "article",
+                article.id,
+                "status",
+                article.status,
+                wanted,
+                f"extraction: {row.verb}, back to {wanted}",
+                stage=BACK_INTO_THE_PIPELINE[wanted],
+            )
+            continue
+        if article.status == wanted:
+            continue
+        if wanted in PUBLISHED and article.status in PUBLISHED:
             continue
         plan.add(
             "article",
             article.id,
             "status",
             article.status,
-            REJECTED,
-            "extraction: rejected",
+            wanted,
+            (
+                "extraction: rejected"
+                if wanted == REJECTED
+                else f"extraction: {kind or wanted} is kept as {wanted}"
+            ),
         )
 
 
@@ -343,10 +459,17 @@ def plan_kind_mismatch(plan):
 
     # And the article, where one exists in a state the kind forbids. A
     # withheld kind is a kind no enrichment stage selects, so an article
-    # sitting at a published status contradicts the reviewer.
+    # sitting at a published status contradicts the reviewer -- unless the
+    # extraction queue has said something about the article since.
+    decided_at = _decided_at("discovery")
+    in_extraction = _decided_at("extraction")
     for article in Article.objects.filter(candidate_link_id__in=list(decided)).only(
         "id", "status", "text", "candidate_link_id"
     ):
+        if _answered_later(
+            decided_at.get(article.candidate_link_id), in_extraction, article.id
+        ):
+            continue
         kind = decided.get(article.candidate_link_id, "")
         verdict = discovery_verdict.build(
             verdict=discovery_verdict.IS_A_STORY, kind=kind, decided_by=""
@@ -485,7 +608,7 @@ def plan_parked_by_review(plan):
     number with an extraction-queue decision (49 reject, 36 accept, 16
     reextract). They were parked by review, not by a pipeline failure.
 
-    `reject` has its own rule and reaches `not_article`. `reextract` is
+    `reject` has its own rule and reaches the status its type became. `reextract` is
     reported rather than applied, above. The rest hold a usable body and
     go back to `cleaned`, which is what classification selects (`analyze`
     defaults to `['cleaned','local']`), so they are labelled and enriched
