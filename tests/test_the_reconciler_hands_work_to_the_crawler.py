@@ -227,10 +227,17 @@ def test_two_rules_that_disagree_about_a_record_are_both_refused(corpus):
     """Discovery said the URL was never a story; extraction accepted its
     article. `not_article` and `cleaned` cannot both be right, and the
     last rule to run must not win by being last. Neither is applied and
-    the record is reported."""
+    the record is reported.
+
+    Made at the same moment, so neither is the later answer: where one is
+    later, it is the one a person holds now and it is applied
+    (tests/test_a_rejection_keeps_the_type_the_reviewer_chose.py)."""
+    from review.models import ReviewDecision
+
     _article(corpus, "a8", "paused", text=BODY)
     _decide("discovery", "candidate_link", "cl-a8", "not_story")
     _decide("extraction", "article", "a8", "accept")
+    ReviewDecision.objects.update(decided_at=ReviewDecision.objects.first().decided_at)
 
     plan = reconcile.build_plan()
 
