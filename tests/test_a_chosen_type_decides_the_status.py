@@ -10,7 +10,8 @@ stay in the export -- with one exception.
     opinion            not processed, not exported
     wire               not processed, not exported
     weather            not processed, not exported
-    paywalled stub     EXPORTED, not enriched any further
+    paywalled stub     EXPORTED, not enriched any further (on a walled
+                       publisher with no login; elsewhere it is fetched again)
 
 The exception is the paywalled stub. Its text is a teaser or a login
 wall, but the CIN label and the byline are real observations, and
@@ -56,8 +57,12 @@ def reviewer(db):
 
 
 def _article(pk, crawler_schema, status="labeled"):
+    # A publisher that walls its stories and that the crawler holds no
+    # login for: the one place a paywalled stub is final. Anywhere else the
+    # stub is fetched again (test_a_paywall_ruling_fetches_the_page_again).
     source, _ = Source.objects.get_or_create(
-        id="s1", defaults={"host": "a.example", "host_norm": "a.example"}
+        id="s1",
+        defaults={"host": "a.example", "host_norm": "a.example", "has_paywall": True},
     )
     link = CandidateLink.objects.create(id=f"c{pk}", source_id=source.id, url="u")
     return Article.objects.create(
