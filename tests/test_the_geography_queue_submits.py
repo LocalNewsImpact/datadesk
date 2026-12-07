@@ -69,7 +69,10 @@ def unplaced(crawler_schema):
         publish_date=timezone.make_aware(dt.datetime(2026, 3, 10, 12)),
     )
     ArticleEnrichment.objects.create(
-        article=article, scope="local", skip_reason="paywall_stub", cost_usd="0.00"
+        article=article,
+        scope="regional",
+        geo_skip_reason="regional_uses_place_set",
+        cost_usd="0.00",
     )
     return article
 
@@ -173,7 +176,10 @@ def test_one_bad_row_does_not_lose_the_others(client, reviewer, unplaced):
         publish_date=timezone.make_aware(dt.datetime(2026, 3, 11, 12)),
     )
     ArticleEnrichment.objects.create(
-        article=second, scope="local", skip_reason="paywall_stub", cost_usd="0.00"
+        article=second,
+        scope="regional",
+        geo_skip_reason="regional_uses_place_set",
+        cost_usd="0.00",
     )
 
     client.force_login(reviewer)

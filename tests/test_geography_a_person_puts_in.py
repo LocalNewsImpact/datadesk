@@ -518,8 +518,7 @@ def test_a_terminally_disposed_article_is_not_asked_about(crawler_schema):
         )
         ArticleEnrichment.objects.create(
             article_id=article.id,
-            skip_reason="paywall_stub",
-            geo_skip_reason="not_scoped",
+            geo_skip_reason="regional_uses_place_set",
         )
 
     asked = {a.id for a in needs_geography()}
@@ -528,11 +527,22 @@ def test_a_terminally_disposed_article_is_not_asked_about(crawler_schema):
 
 
 @pytest.mark.django_db(databases=["default", "crawler"])
-def test_a_local_news_paywall_stub_is_still_asked_about(crawler_schema):
-    """Local news is enriched to the greatest extent possible, and that
-    includes a local news paywall stub: the story is local, the capture was
-    short, and a person can still say where it happened. Excluding
-    `enrichment_skipped` would remove the case this queue was built for."""
+@pytest.mark.parametrize(
+    "skip_reason,geo_skip_reason",
+    [
+        ("paywall_stub", "not_scoped"),
+        ("paywall_stub_exported_unenriched", "not_scoped"),
+        ("paywall_stub_rule", "regional_uses_place_set"),
+        ("", "not_scoped"),
+        ("not_news_gate", "not_scoped"),
+    ],
+)
+def test_a_stub_or_an_unscoped_story_is_not_asked_about(
+    crawler_schema, skip_reason, geo_skip_reason
+):
+    """2026-12-06. A paywall stub is either a stub nobody can assess or a
+    story that needs an authenticated fetch; a story never scoped needs
+    enrichment. Neither is a reader's to place."""
     import datetime as dt
 
     from django.utils import timezone
@@ -552,7 +562,36 @@ def test_a_local_news_paywall_stub_is_still_asked_about(crawler_schema):
         publish_date=timezone.make_aware(dt.datetime(2026, 3, 15, 12)),
     )
     ArticleEnrichment.objects.create(
-        article_id=article.id, skip_reason="paywall_stub", geo_skip_reason="not_scoped"
+        article_id=article.id, skip_reason=skip_reason, geo_skip_reason=geo_skip_reason
     )
 
-    assert "a-k" in {a.id for a in needs_geography()}
+    assert "a-k" not in {a.id for a in needs_geography()}
+
+
+@pytest.mark.django_db(databases=["default", "crawler"])
+def test_a_scoped_story_whose_places_did_not_resolve_is_asked_about(crawler_schema):
+    import datetime as dt
+
+    from django.utils import timezone
+
+    from explorer.models import Article, ArticleEnrichment, CandidateLink, Source
+    from review.geography import needs_geography
+
+    source = Source.objects.create(id="s-r", host="r.example", host_norm="r.example")
+    link = CandidateLink.objects.create(
+        id="c-r", source=source, url="https://r.example/1", status="extracted"
+    )
+    article = Article.objects.create(
+        id="a-r",
+        candidate_link=link,
+        status="enriched",
+        title="Storms move across the Ozarks",
+        publish_date=timezone.make_aware(dt.datetime(2026, 3, 15, 12)),
+    )
+    ArticleEnrichment.objects.create(
+        article_id=article.id,
+        scope="regional",
+        geo_skip_reason="regional_uses_place_set",
+    )
+
+    assert "a-r" in {a.id for a in needs_geography()}

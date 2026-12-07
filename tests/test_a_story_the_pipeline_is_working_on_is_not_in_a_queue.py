@@ -6,6 +6,10 @@ geography queue -- most of each. There was nothing to decide about any of them.
 
 The rule is read from the crawler's own records: a link at `refetch`, or an
 open `pipeline_rework` row naming the story or its link.
+
+Each queue is tested with a story it would otherwise hold: a paywall stub for
+the extraction queue, and a scoped story whose places did not resolve for the
+geography queue, which no longer holds paywall stubs at all.
 """
 
 import pytest
@@ -36,6 +40,24 @@ def _stub(key, link_status="extracted"):
     return article
 
 
+def _unplaced(key, link_status="extracted"):
+    """A story the geography queue holds: scoped regional, nothing resolved."""
+    link = CandidateLink.objects.create(
+        id=f"gl-{key}", url=f"https://paper.example/g/{key}", status=link_status
+    )
+    article = Article.objects.create(
+        id=f"g-{key}",
+        candidate_link=link,
+        status="enriched",
+        wire_check_status="complete",
+        title=f"Storms cross the region {key}",
+    )
+    ArticleEnrichment.objects.create(
+        article=article, scope="regional", geo_skip_reason="regional_uses_place_set"
+    )
+    return article
+
+
 def _extraction_queue():
     return set(q.base_queryset_unscoped().values_list("id", flat=True))
 
@@ -45,55 +67,59 @@ def _geography_queue():
 
 
 @pytest.mark.django_db(databases=["default", "crawler"])
-def test_a_flagged_stub_nobody_is_working_on_is_in_both_queues(crawler_schema):
-    article = _stub("waiting")
-    assert _extraction_queue() == {article.id}
-    assert _geography_queue() == {article.id}
+def test_a_story_nobody_is_working_on_is_in_its_queue(crawler_schema):
+    stub, unplaced = _stub("waiting"), _unplaced("waiting")
+    assert _extraction_queue() == {stub.id}
+    assert _geography_queue() == {unplaced.id}
 
 
 @pytest.mark.django_db(databases=["default", "crawler"])
-def test_a_link_rewound_for_a_refetch_takes_it_out_of_both(crawler_schema):
+def test_a_link_rewound_for_a_refetch_takes_it_out(crawler_schema):
     _stub("rewound", link_status="refetch")
+    _unplaced("rewound", link_status="refetch")
     assert _extraction_queue() == set()
     assert _geography_queue() == set()
 
 
 @pytest.mark.django_db(databases=["default", "crawler"])
 @pytest.mark.parametrize(
-    "record_type,record_id,stage",
+    "record_type,prefix,stage",
     [
-        ("candidate_link", "cl-owed", "extract"),
-        ("article", "a-owed", "classify"),
-        ("article", "a-owed", "enrich"),
+        ("candidate_link", ("cl-", "gl-"), "extract"),
+        ("article", ("a-", "g-"), "classify"),
+        ("article", ("a-", "g-"), "enrich"),
     ],
 )
 def test_an_open_request_on_the_story_or_its_link_takes_it_out(
-    crawler_schema, record_type, record_id, stage
+    crawler_schema, record_type, prefix, stage
 ):
     _stub("owed")
-    PipelineRework.objects.create(
-        record_type=record_type, record_id=record_id, stage=stage, requested_by="t"
-    )
+    _unplaced("owed")
+    for p in prefix:
+        PipelineRework.objects.create(
+            record_type=record_type, record_id=f"{p}owed", stage=stage, requested_by="t"
+        )
     assert _extraction_queue() == set()
     assert _geography_queue() == set()
 
 
 @pytest.mark.django_db(databases=["default", "crawler"])
-def test_it_comes_back_when_the_request_is_closed_and_it_is_still_flagged(
-    crawler_schema,
-):
+def test_it_comes_back_when_the_request_is_closed(crawler_schema):
     from django.utils import timezone
 
-    article = _stub("back")
-    row = PipelineRework.objects.create(
-        record_type="article", record_id=article.id, stage="enrich", requested_by="t"
-    )
-    assert _extraction_queue() == set()
-    PipelineRework.objects.filter(pk=row.pk).update(
+    stub, unplaced = _stub("back"), _unplaced("back")
+    rows = [
+        PipelineRework.objects.create(
+            record_type="article", record_id=a.id, stage="enrich", requested_by="t"
+        )
+        for a in (stub, unplaced)
+    ]
+    assert _extraction_queue() == set() and _geography_queue() == set()
+    PipelineRework.objects.filter(pk__in=[r.pk for r in rows]).update(
         done_at=timezone.now(), outcome="enrichment_skipped"
     )
-    assert _extraction_queue() == {article.id}
-    assert _geography_queue() == {article.id}
+    assert _extraction_queue() == {stub.id}
+    assert _geography_queue() == {unplaced.id}
 
 
 @pytest.mark.django_db(databases=["default", "crawler"])

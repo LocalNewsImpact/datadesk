@@ -82,7 +82,10 @@ def unplaced(crawler_schema):
         publish_date=timezone.make_aware(dt.datetime(2026, 3, 10, 12)),
     )
     ArticleEnrichment.objects.create(
-        article=article, scope="local", skip_reason="paywall_stub", cost_usd="0.00"
+        article=article,
+        scope="regional",
+        geo_skip_reason="regional_uses_place_set",
+        cost_usd="0.00",
     )
     return article
 

@@ -1,10 +1,16 @@
 """Geography a person puts in.
 
-Some articles will never get their geography from the pipeline. A story
-behind a paywall arrives as a headline and a subscription prompt, and no
-amount of re-running the model reads what was not fetched. The pipeline
-is right to stop; the story still happened in a place, and that place
-still belongs on a map of where an outlet reports.
+Some articles will never get their geography from the pipeline: the story
+was read and scoped, and the places it names did not resolve. The story
+still happened in a place, and that place still belongs on a map of where
+an outlet reports.
+
+WHAT THIS QUEUE DOES NOT HOLD (2026-12-06). A paywall stub is either a stub
+nobody can assess or a story that needs an authenticated fetch; both are
+the pipeline's to settle, not a reader's. A story enrichment never scoped
+needs enrichment to scope it. Both used to be here -- the paywall stub as
+"the clearest case for a person" -- and on that day they were most of the
+queue.
 
 The contribution is used exactly as the pipeline's own is — same ladder,
 same crosswalk, same `article_geoids` rows — while staying visibly a
@@ -36,7 +42,6 @@ NOTHING_TO_ADD = "nothing_to_add"
 #: pipeline read the story and found no place — against about 1,300 a
 #: person is the only route for.
 REVIEWABLE_SKIPS = (
-    "not_scoped",
     "regional_uses_place_set",
     "publication_city_not_in_census_gazetteer",
     "publication_state_unknown",
@@ -116,13 +121,14 @@ def needs_geography(dataset=None, since=None, until=None, county=None, newsroom=
             )
         )
     )
-    # A paywall stub is the clearest case for a person: the pipeline could
-    # not read the story at all. The other reviewable skips are ones where
-    # it read it and could not place it.
-    rows = rows.filter(
-        Q(enrichment__skip_reason__icontains="paywall")
-        | Q(enrichment__geo_skip_reason__in=REVIEWABLE_SKIPS)
-    ).exclude(enrichment__geo_skip_reason=ANSWERED_NOT_MISSING)
+    # Only a story the pipeline read, scoped and could not place. A paywall
+    # stub is left out whatever its geography reason: the pipeline either
+    # fetches it with a login or it stays a stub (see the module docstring).
+    rows = (
+        rows.filter(enrichment__geo_skip_reason__in=REVIEWABLE_SKIPS)
+        .exclude(enrichment__skip_reason__icontains="paywall")
+        .exclude(enrichment__geo_skip_reason=ANSWERED_NOT_MISSING)
+    )
 
     # A story being re-collected has no geography question yet: the
     # pipeline places it when the text comes back. The rule is the review
