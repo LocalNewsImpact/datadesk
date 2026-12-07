@@ -245,7 +245,8 @@ window.reviewQueueDescribe = function (row, form) {
   } else if (type === "paywall") {
     note.textContent =
       "Recorded as " + label +
-      ". Exported and not enriched any further: the text is a teaser but the label and byline are real.";
+      ". Fetched again: logged in where the crawler has a login, anonymously where the site has none. " +
+      "Only on a site marked paywalled with no login does it stay a stub, exported and not enriched.";
   } else {
     note.textContent =
       "Recorded as " + label + ". Taken out of enrichment and out of the export.";

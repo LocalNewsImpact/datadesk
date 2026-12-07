@@ -599,6 +599,35 @@ def _publisher_logs_in(article) -> bool:
     return bool(getattr(source, "requires_login", False))
 
 
+#: The extraction type a reviewer picks for a teaser or a login wall.
+PAYWALL_TYPE = "paywall"
+
+
+def stub_is_final(article) -> bool:
+    """Whether a paywalled stub is the last word on this article.
+
+    Only when the publisher is marked as walling its stories
+    (`has_paywall`) and the crawler holds no login for it
+    (`requires_login`). Anywhere else the stub is the capture's fault: a
+    site with no paywall is free to read, and a site the crawler can sign
+    in to is read as a subscriber. A reviewer who calls those a paywalled
+    stub is asking for the page again, and gets it -- logged in where the
+    crawler has a login, anonymously where it does not.
+
+    Recorded 2026-12-06: 20 March stories sat as paywall stubs on sites
+    with no login, among them two complete KOMU stories of 2,960 and 8,004
+    characters, and five Carpenter papers whose new sites are free.
+    """
+    link = getattr(article, "candidate_link", None)
+    source = getattr(link, "source", None)
+    if link is None:
+        # Nothing to fetch, so the stub is all there will be.
+        return True
+    return bool(getattr(source, "has_paywall", False)) and not _publisher_logs_in(
+        article
+    )
+
+
 def can_fetch_again(article) -> bool:
     """Is there a link to fetch, not already waiting to be fetched?"""
     link = getattr(article, "candidate_link", None)
@@ -828,41 +857,53 @@ def record(
         _metadata_of(article),
         _contract.build_decision(claim=claimed, stage=stage, decision=decision),
     )
+
+    # What the reviewer said it actually is, if they said. Refused rather
+    # than guessed at: the value comes from a form, and a status this does
+    # not recognise would be written straight through to the pipeline.
+    said = (content_type or "").strip()
+    bad_capture = said == BAD_CAPTURE
+    if said and said not in TYPE_BECOMES:
+        raise ValueError(f"{said!r} is not a content type this queue offers")
+
+    # A paywalled stub is a capture to fetch again, not a verdict, unless the
+    # publisher walls its stories AND the crawler holds no login for it. See
+    # `stub_is_final`.
+    stub_to_fetch = said == PAYWALL_TYPE and not stub_is_final(article)
+
     refetch_note = None
-    if decision in FETCH_VERBS:
+    if decision in FETCH_VERBS or stub_to_fetch:
         refetch_note = _ask_for_the_page_again(
             article,
             user=user,
             reason=reason,
-            logged_in=decision == FETCH_LOGGED_IN,
+            logged_in=(
+                decision == FETCH_LOGGED_IN
+                if decision in FETCH_VERBS
+                else _publisher_logs_in(article)
+            ),
         )
         answered = {**answered, REFETCH_META_KEY: refetch_note}
     article.metadata = answered
     written = ["metadata"]
 
-    # What the reviewer said it actually is, if they said. It decides the
-    # status whatever the verb was: a corrected type is not a note about
-    # the article, it is the article's status, and every later stage reads
-    # that. Accept plus a type means the exclusion was right and the
-    # reason was wrong.
-    #
-    # Refused rather than guessed at: the value comes from a form, and a
-    # status this does not recognise would be written straight through to
-    # the pipeline.
-    said = (content_type or "").strip()
-    bad_capture = said == BAD_CAPTURE
-    if said:
-        if said not in TYPE_BECOMES:
-            raise ValueError(f"{said!r} is not a content type this queue offers")
-        # The chosen type decides the status, whatever the verb was. A
-        # paywalled stub becomes `enrichment_skipped` -- exported, not
-        # enriched again -- and everything else becomes a status no stage
-        # selects. A broken capture is not a category at all and goes
+    # The chosen type decides the status whatever the verb was: a corrected
+    # type is not a note about the article, it is the article's status, and
+    # every later stage reads that. Accept plus a type means the exclusion
+    # was right and the reason was wrong.
+    if said and not stub_to_fetch:
+        # A final paywalled stub becomes `enrichment_skipped` -- exported,
+        # not enriched again -- and everything else becomes a status no
+        # stage selects. A broken capture is not a category at all and goes
         # where re-extraction looks.
         target = TYPE_BECOMES[said]
         if target == REWIND:
             # Back into the pipeline, at the point the stage rewinds to.
             target = rewind_target(stage)
+    elif stub_to_fetch:
+        # As for "Fetch again": the status stays, and extraction writes the
+        # one the new capture earns.
+        target = None
 
     if target:
         article.status = target
