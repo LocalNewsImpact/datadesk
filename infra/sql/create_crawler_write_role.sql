@@ -154,7 +154,8 @@ GRANT DELETE ON dataset_sources TO datadesk_rw;
 -- needed: the console reads outstanding rework rows before writing, so
 -- asking twice is the same ask.
 --
--- No UPDATE and no DELETE on either. A manual place is a record of what
+-- No UPDATE on either, and no DELETE on a rework row (a manual place may be
+-- taken back: below). A manual place is a record of what
 -- a person said; a rework row is closed by the CRAWLER when a stage
 -- handles it, and closed is the record of what happened. Neither is the
 -- console's to revise.
@@ -166,6 +167,13 @@ GRANT DELETE ON dataset_sources TO datadesk_rw;
 -- failed on "permission denied for table pipeline_rework", which is how
 -- this was found.
 GRANT INSERT ON article_places_manual TO datadesk_rw;
+-- DELETE (user, 2026-12-07): a manual place set by mistake (Grandview on a
+-- Greenview story) could be undone nowhere -- Revert was refused for want of
+-- this grant. The console deletes one only by reverting the entry that
+-- created it (review/services.py `_revert_creation`), and the audit log keeps
+-- the removed row's values. Still no UPDATE: a place is corrected by taking
+-- it back and saying the right one.
+GRANT DELETE ON article_places_manual TO datadesk_rw;
 GRANT USAGE ON SEQUENCE article_places_manual_id_seq TO datadesk_rw;
 GRANT INSERT ON pipeline_rework TO datadesk_rw;
 GRANT USAGE ON SEQUENCE pipeline_rework_id_seq TO datadesk_rw;
