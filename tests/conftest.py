@@ -110,6 +110,15 @@ _CRAWLER_TABLES = {
         "(id VARCHAR PRIMARY KEY, dataset_id VARCHAR, source_id VARCHAR, "
         "category VARCHAR, created_at TIMESTAMP)"
     ),
+    # The statewide gazetteer (crawler #596, settlements #782): the place
+    # search offers an unincorporated settlement as its county from it.
+    "gazetteer_features": (
+        "(id VARCHAR PRIMARY KEY, state VARCHAR, osm_type VARCHAR, osm_id "
+        "VARCHAR, name VARCHAR, name_norm VARCHAR, category VARCHAR, lat "
+        "DOUBLE PRECISION, lon DOUBLE PRECISION, place_geoid VARCHAR, "
+        "place_name VARCHAR, county_geoid VARCHAR, geocoded_at TIMESTAMP, "
+        "tags JSON, created_at TIMESTAMP)"
+    ),
     "dataset_sources": (
         "(id VARCHAR PRIMARY KEY, dataset_id VARCHAR, source_id VARCHAR)"
     ),

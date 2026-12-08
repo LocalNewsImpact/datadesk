@@ -313,13 +313,21 @@ def suggest(name, publisher_state=None, kind="place"):
         for h in suggest_counties(name, prefer_state=publisher_state)
     ]
 
+    # THE SETTLEMENT RUNG. Minnith, a hamlet in Ste. Genevieve County, is
+    # in the crawler's statewide gazetteer (MizzouNewsCrawler #782 resolves
+    # it to its county), and typing it here returned nothing: this list
+    # read Census places and counties only. "Greenview" offered Grandview,
+    # Greenville and Greenfield and not Greenview -- and a Grandview row
+    # was recorded for a Camden County story that way (2026-12-07).
+    settlements = suggest_settlements(name, publisher_state)
+
     # SLOTS ARE RESERVED, NOT COMPETED FOR. Appending counties after
     # places and truncating meant places took every slot: "Osage" for a
     # Missouri outlet returned Osage IA, MN, OK, WV, WY and Sage CA --
     # and not Osage County, Missouri, which is the answer. There is no
     # Missouri PLACE called Osage, so the rung that had it never got a
-    # row.
-    merged = places[:6] + counties[:4]
+    # row. A settlement takes a place slot, not a county one.
+    merged = places[: 6 - len(settlements)] + settlements + counties[:4]
 
     # Then the working state to the top, across both rungs. `sort` is
     # stable, so the contract's own closeness ranking survives inside
@@ -329,6 +337,77 @@ def suggest(name, publisher_state=None, kind="place"):
         home = state_code(publisher_state) or publisher_state
         merged.sort(key=lambda hit: hit.get("state") != home)
     return merged
+
+
+_SETTLEMENTS = """
+    SELECT DISTINCT name, state, county_geoid
+      FROM gazetteer_features
+     WHERE name_norm = %s
+       AND category = 'settlements'
+       AND place_geoid IS NULL
+       AND county_geoid IS NOT NULL
+     ORDER BY state, county_geoid
+"""
+
+
+def _name_norm(value):
+    """The crawler's `normalize_name` (src/utils/gazetteer_names.py): case,
+    punctuation and whitespace only, so a typed name meets `name_norm`."""
+    import re
+
+    text = value.lower()
+    for source, target in {"’": "'", "‘": "'", "–": "-", "—": "-"}.items():
+        text = text.replace(source, target)
+    text = re.sub(r"[^a-z0-9\s'-]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def suggest_settlements(name, publisher_state=None, limit=3):
+    """Unincorporated settlements called `name`, each offered AS ITS COUNTY.
+
+    A settlement has no Census place, so the code a reviewer can record
+    for it is its county -- the same answer the pipeline gives
+    (`settlement_county`, MizzouNewsCrawler #782). Each hit is the county
+    rung's own shape ("Ste. Genevieve", kind "county"), so the write path
+    and both search boxes treat it as the county it is; `settlement`
+    carries the name that was typed, for the list to show. Two counties
+    with a Greenview give two hits, each saying which.
+
+    Exact names only, as the gazetteer matches. Read from the crawler's
+    `gazetteer_features`; where that table is absent (the test database)
+    the rung is empty rather than the search failing.
+    """
+    from django.db import DatabaseError, connections, transaction
+    from lnic_contracts.geography import _load_names, state_code
+
+    key = _name_norm(name or "")
+    if not key:
+        return []
+    try:
+        with (
+            transaction.atomic(using="crawler"),
+            connections["crawler"].cursor() as cur,
+        ):
+            cur.execute(_SETTLEMENTS, [key])
+            rows = cur.fetchall()
+    except DatabaseError:
+        return []
+    county_name = dict(_load_names()[1].values())
+    home = state_code(publisher_state) if publisher_state else None
+    hits = [
+        {
+            "geoid": geoid,
+            "name": county_name[geoid],
+            "state": state,
+            "exact": True,
+            "kind": "county",
+            "settlement": settlement,
+        }
+        for settlement, state, geoid in rows
+        if geoid in county_name
+    ]
+    hits.sort(key=lambda h: h["state"] != home)
+    return hits[:limit]
 
 
 def apply_geography(article, verb, value, user):

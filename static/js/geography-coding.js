@@ -418,7 +418,9 @@
   }
 
   function name(h) {
-    return h.name + (h.kind === "county" ? " County" : "") + ", " + h.state;
+    // A settlement (Minnith) is offered as its county, and says so.
+    return (h.settlement ? h.settlement + " — in " : "") +
+      h.name + (h.kind === "county" ? " County" : "") + ", " + h.state;
   }
 
   function hintFor(h) {

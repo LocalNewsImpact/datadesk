@@ -134,10 +134,14 @@
          * County" are different codes and a reviewer picking one must
          * not get the other. */
         var county = item.kind === "county";
+        /* A settlement (Minnith) has no Census place: it is offered, and
+         * recorded, as its county, and the list says so. */
         li.innerHTML =
-          "<b>" + item.name + (county ? " County" : "") + "</b> <span>" +
+          (item.settlement ? "<b>" + item.settlement + "</b> <span>in " : "<b>") +
+          item.name + (county ? " County" : "") + (item.settlement ? ", " : "</b> <span>") +
           item.state + "</span>" +
-          (county ? ' <i class="geo-rung">county</i>' : "") +
+          (item.settlement ? ' <i class="geo-rung">recorded as the county</i>'
+            : county ? ' <i class="geo-rung">county</i>' : "") +
           (item.exact || county ? "" : ' <i class="geo-fix">did you mean</i>') +
           (state && item.state === state ? ' <i class="geo-home">this state</i>' : "");
         li.addEventListener("mousedown", function (e) {
