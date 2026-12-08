@@ -88,6 +88,11 @@ def test_every_creatable_crawler_table_is_covered():
 #: other creatable table takes a second row and keeps the first as history.
 REVISABLE_BY_DESIGN = {"byline_normalizations"}
 
+#: Creatable tables whose rows may be taken back -- deleted by reverting the
+#: entry that created them -- but never revised. A manual place set by mistake
+#: (user, 2026-12-07: Grandview on a Greenview story) had no undo.
+TAKEN_BACK_BY_REVERT = {"article_places_manual"}
+
 
 def test_nothing_creatable_is_granted_update_or_delete():
     """A row the console creates is a record of what a person or a
@@ -95,7 +100,8 @@ def test_nothing_creatable_is_granted_update_or_delete():
     for table in _creatable_crawler_tables():
         if table in REVISABLE_BY_DESIGN:
             continue
-        assert not re.search(rf"GRANT (UPDATE|DELETE)[^;]*ON {table}\b", SQL), table
+        verbs = "UPDATE" if table in TAKEN_BACK_BY_REVERT else "UPDATE|DELETE"
+        assert not re.search(rf"GRANT ({verbs})[^;]*ON {table}\b", SQL), table
 
 
 def test_every_deletable_crawler_table_is_granted():

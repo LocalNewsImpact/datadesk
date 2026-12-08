@@ -141,7 +141,13 @@ CREATABLE = (
     PipelineRework,
     BylineNormalization,
 )
-DELETABLE = (DatasetSource, BylineReviewCandidate)
+# A MANUAL PLACE CAN BE TAKEN BACK (user, 2026-12-07). It was insert-only, as
+# "a record of what a person said" -- so a misclick (Grandview set on a
+# Greenview story) could be undone nowhere: Revert on its creation was refused,
+# Revert on the session withdrew nothing, and the row had to be deleted in the
+# database by hand. The record is the audit log, which keeps every removed
+# row's values; reverting the creation deletes the row through it.
+DELETABLE = (DatasetSource, BylineReviewCandidate, ArticlePlaceManual)
 
 # Every model the audited path can touch, for resolving revert targets.
 _BY_TABLE = {
@@ -478,6 +484,11 @@ def _revert_session(actor, entry, reason=""):
     if model is None:
         raise BoundaryViolation(f"{entry.target_table} is not a subject with rows")
 
+    from review.geography import GEOGRAPHY_QUEUE_KEY
+
+    if entry.action == f"review.{GEOGRAPHY_QUEUE_KEY}.decide":
+        return _revert_geography_session(actor, entry, reason)
+
     recorded = audit_shapes.by_id(entry.before)
     wanted = {
         row_id: {"status": values["status"]}
@@ -523,6 +534,58 @@ def _revert_session(actor, entry, reason=""):
     return compensating
 
 
+def _revert_geography_session(actor, entry, reason=""):
+    """Undo a session of geography decisions.
+
+    A geography decision changes no status: it writes places
+    (`ArticlePlaceManual`, under its own creation entry) and the answer
+    (`ReviewDecision`). So the session's revert is the revert of each
+    creation its decisions recorded -- the places removed and the
+    decisions withdrawn -- and one entry here marking the session undone.
+    A decision that wrote no places ("No place in it") is withdrawn alone.
+    """
+    from review.geography import GEOGRAPHY_QUEUE_KEY
+    from review.models import ReviewDecision
+
+    decisions = ReviewDecision.objects.filter(
+        queue=GEOGRAPHY_QUEUE_KEY,
+        subject_type=entry.target_table,
+        subject_id__in=[str(i) for i in entry.target_ids],
+    )
+    creations = sorted(
+        {d.wrote.get("audit") for d in decisions if isinstance(d.wrote, dict)} - {None}
+    )
+    undone = []
+    for pk in creations:
+        created = AuditLogEntry.objects.filter(pk=pk).first()
+        if created is None or created.reverted_by.exists():
+            continue
+        try:
+            _revert_creation(actor, created, ArticlePlaceManual, "")
+        except BoundaryViolation:
+            continue  # its places are already gone; the decision still goes
+        undone.append(pk)
+    leftover = decisions.count()
+    decisions.delete()
+    note = reason or f"revert of audit entry {entry.pk}"
+    note += (
+        f"; places of {len(undone)} decision{'' if len(undone) == 1 else 's'} "
+        f"removed (entries {', '.join(map(str, undone)) or 'none'})"
+    )
+    if leftover:
+        note += f"; {leftover} more withdrawn"
+    return AuditLogEntry.objects.create(
+        actor=actor,
+        action=f"revert:{entry.action}",
+        target_table=entry.target_table,
+        target_ids=list(entry.target_ids),
+        before=entry.after,
+        after=None,
+        reason=note,
+        reverts=entry,
+    )
+
+
 def _revert_creation(actor, entry, model, reason):
     """Reverting a creation is a deletion — possible only where the
     boundary allows deletes at all."""
@@ -532,12 +595,41 @@ def _revert_creation(actor, entry, model, reason):
             "has no DELETE there. Correct the row instead."
         )
     instances = list(model.objects.filter(pk__in=entry.target_ids))
-    return audited_delete(
+    if not instances:
+        raise BoundaryViolation(
+            "None of the rows this entry created are still there to remove."
+        )
+    note = reason or f"revert of audit entry {entry.pk}"
+    withdrawn = _decisions_that_wrote(entry) if model is ArticlePlaceManual else None
+    if withdrawn is not None:
+        count = withdrawn.count()
+        note += (
+            f"; {count} decision{'' if count == 1 else 's'} withdrawn, "
+            "so the queue asks again"
+        )
+    compensating = audited_delete(
         actor,
         instances,
         action=f"revert:{entry.action}",
-        reason=reason or f"revert of audit entry {entry.pk}",
+        reason=note,
         reverts=entry,
+    )
+    # The places came from a geography decision, and the decision is what
+    # stops the queue asking. Removing the places and leaving the answer
+    # would leave the story answered with nothing.
+    if withdrawn is not None:
+        withdrawn.delete()
+    return compensating
+
+
+def _decisions_that_wrote(entry):
+    """The geography decisions whose places this creation entry wrote
+    (`apply_geography` records the entry's pk in `wrote["audit"]`)."""
+    from review.geography import GEOGRAPHY_QUEUE_KEY
+    from review.models import ReviewDecision
+
+    return ReviewDecision.objects.filter(
+        queue=GEOGRAPHY_QUEUE_KEY, wrote__audit=entry.pk
     )
 
 
