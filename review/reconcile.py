@@ -46,6 +46,7 @@ FETCHABLE_LINK = "article"
 
 #: A link rewound for another fetch. Extraction serves it and writes the
 #: status the new capture earns; nothing here moves it.
+from review.dispositions import PIPELINE_REWINDS  # noqa: E402
 from review.dispositions import REFETCH_LINK_STATUS as REFETCH_LINK  # noqa: E402
 
 #: What classification selects (`analyze` defaults to
@@ -835,10 +836,18 @@ def apply_plan(plan, user):
         rows = list(model.objects.filter(pk__in=[c.pk for c in changes]))
         if not rows:
             continue
+        # A REWIND RESETS THE ATTEMPT COUNT, as a reviewer's does
+        # (dispositions.py). "Wild Turkey Numbers Falling" was restored to
+        # classification eight times between 2026-09-26 and 10-10 with its
+        # count at 3: enrichment refused it at `labeled` on every run after,
+        # and its re-check request held the 2026-12-07 housekeeping runs open.
+        values = {"status": after}
+        if model is Article and after in PIPELINE_REWINDS:
+            values["enrichment_attempts"] = 0
         entry = audited_update(
             user,
             rows,
-            {"status": after},
+            values,
             action=f"reconcile:{model_name}",
             reason=f"{rule} ({len(rows)} rows)",
         )

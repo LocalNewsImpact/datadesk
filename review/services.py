@@ -60,7 +60,17 @@ WRITABLE_SOURCE_FIELDS = tuple(
 )
 
 WRITABLE = {
-    Article: ("author", "title", "raw", "text", "status", "wire_check_status"),
+    # enrichment_attempts: set to 0 by a rewind (dispositions, reconcile), never
+    # to anything else -- see the grant's note in create_crawler_write_role.sql.
+    Article: (
+        "author",
+        "title",
+        "raw",
+        "text",
+        "status",
+        "wire_check_status",
+        "enrichment_attempts",
+    ),
     # The discovery queue's only write to the crawler's link table, and
     # it is two columns. `status` returns a URL to the pipeline by
     # setting it back to 'discovered'; `meta` carries what the reviewer
