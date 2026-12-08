@@ -251,9 +251,11 @@ SECTION_GROUPS = (
                 "note": "Upload a spreadsheet, map its columns, review the diff.",
             },
             {
+                # An editor adds publishers to the datasets they hold (user,
+                # 2026-12-08); the view asks for create and offers only those.
                 "url": "datasets:source_create",
                 "label": "Add a publisher",
-                "requires": ADMIN,
+                "requires": IMPORT,
                 "note": "Create a source record and attach it to a dataset.",
             },
             {
@@ -330,7 +332,10 @@ SECTION_GROUPS = (
                 ),
             },
             {
+                # An editor manages the datasets they hold, so the page is
+                # theirs too (the view asks for create; this must agree).
                 "url": "datasets:list",
+                "requires": IMPORT,
                 "label": "Datasets",
                 "note": (
                     "Dataset and source records, enrichment profiles, "

@@ -203,8 +203,60 @@ def test_build_request_records_and_flags_new_state(client, admin, dataset):
 # --- access ------------------------------------------------------------------
 
 
-def test_editors_cannot_manage_datasets(client, editor, dataset):
-    assert client.get("/manage/datasets/").status_code == 403
+def test_an_editor_manages_the_dataset_they_hold(client, crawler_schema):
+    """An editor owns the datasets they hold (accounts/privileges.py). Ed
+    Hunt, editor on LNI-Illinois, was refused his own dataset's page on
+    2026-12-08: the dataset views still asked for the admin role."""
+    Dataset.objects.create(id="d1", slug="missouri", label="Missouri", meta={})
+    Dataset.objects.create(id="d2", slug="LNI-Illinois", label="Illinois", meta={})
+    user = User.objects.create_user("ed", email="ed@localnewsimpact.org")
+    Grant.objects.create(user=user, app=DATADESK, scope="LNI-Illinois", role="editor")
+    client.force_login(user)
+
+    assert client.get("/manage/datasets/LNI-Illinois/").status_code == 200
+    listed = client.get("/manage/datasets/")
+    assert listed.status_code == 200
+    assert b"Illinois" in listed.content and b"Missouri" not in listed.content
+    # Not another dataset's page, and not admin's work.
+    assert client.get("/manage/datasets/missouri/").status_code == 404
+    assert b"New dataset" not in listed.content
+    assert client.get("/manage/datasets/new/").status_code == 403
+
+
+def test_an_editor_creates_a_source_within_their_dataset(client, crawler_schema):
+    """Editors create sources within their dataset (user, 2026-12-08): into a
+    dataset they hold, never into another, and never into none."""
+    Dataset.objects.create(id="d1", slug="missouri", label="Missouri", meta={})
+    Dataset.objects.create(id="d2", slug="LNI-Illinois", label="Illinois", meta={})
+    user = User.objects.create_user("ed", email="ed@localnewsimpact.org")
+    Grant.objects.create(user=user, app=DATADESK, scope="LNI-Illinois", role="editor")
+    client.force_login(user)
+    form = {
+        "host": "example-il.com",
+        "canonical_name": "Example Illinois",
+        "city": "Evanston",
+        "state": "IL",
+    }
+
+    assert client.get("/manage/sources/new/").status_code == 200
+    refused = client.post("/manage/sources/new/", dict(form, dataset="missouri"))
+    assert refused.status_code == 400
+    refused = client.post("/manage/sources/new/", dict(form, dataset=""))
+    assert refused.status_code == 400
+    assert not Source.objects.filter(host_norm="example-il.com").exists()
+
+    made = client.post("/manage/sources/new/", dict(form, dataset="LNI-Illinois"))
+    assert made.status_code == 302
+    source = Source.objects.get(host_norm="example-il.com")
+    assert DatasetSource.objects.filter(dataset_id="d2", source=source).exists()
+
+
+def test_a_reviewer_does_not_manage_a_dataset(client, crawler_schema):
+    Dataset.objects.create(id="d2", slug="LNI-Illinois", label="Illinois", meta={})
+    user = User.objects.create_user("rev", email="rev@localnewsimpact.org")
+    Grant.objects.create(user=user, app=DATADESK, scope="LNI-Illinois", role="reviewer")
+    client.force_login(user)
+    assert client.get("/manage/datasets/LNI-Illinois/").status_code in (403, 404)
 
 
 def test_anonymous_is_redirected(client):

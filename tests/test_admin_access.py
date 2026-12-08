@@ -354,6 +354,13 @@ def test_cost_stays_open_to_an_editor_under_the_admin_header():
     admin = next(g for g in SECTION_GROUPS if g["label"] == "Admin")
     cost = next(s for s in admin["sections"] if s["url"] == "explorer:costs")
     assert requires_for(admin, cost) == EDITOR
+    # Datasets is the other one open below admin: an editor manages the
+    # datasets they hold, which asks for `create` (2026-12-08).
+    from accounts.sections import IMPORT
+
+    datasets = next(s for s in admin["sections"] if s["url"] == "datasets:list")
+    assert requires_for(admin, datasets) == IMPORT
     # And everything else under that header still needs admin.
-    others = [s for s in admin["sections"] if s["url"] != "explorer:costs"]
+    open_below = ("explorer:costs", "datasets:list")
+    others = [s for s in admin["sections"] if s["url"] not in open_below]
     assert all(requires_for(admin, s) == "administration" for s in others)
