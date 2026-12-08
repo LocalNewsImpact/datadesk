@@ -196,3 +196,43 @@ def test_a_kept_type_is_not_moved_again_the_next_night(corpus):
     actor = User.objects.create_user("run", email="run@example.org")
     reconcile.apply_plan(reconcile.build_plan(), actor)
     assert _wanted(reconcile.build_plan(), "b1") == set()
+
+
+@pytest.mark.django_db(databases=["default", "crawler"])
+def test_a_reconciled_rewind_resets_the_enrichment_count(corpus):
+    """ "Wild Turkey Numbers Falling" was restored to classification eight
+    times (2026-09-26 to 10-10) with its count at 3, so enrichment refused it
+    at `labeled` on every run after. A rewind resets the count, as a
+    reviewer's does (dispositions.py)."""
+    from django.contrib.auth.models import User
+
+    from explorer.models import Article
+
+    article = _article(corpus, "a20", "not_article")
+    Article.objects.filter(pk="a20").update(enrichment_attempts=3)
+    _decide("extraction", "a20", "restore", after="cleaned")
+    actor, _ = User.objects.get_or_create(username="night")
+
+    reconcile.apply_plan(reconcile.build_plan(), actor)
+
+    article.refresh_from_db()
+    assert (article.status, article.enrichment_attempts) == ("cleaned", 0)
+
+
+@pytest.mark.django_db(databases=["default", "crawler"])
+def test_a_move_that_is_not_a_rewind_keeps_the_count(corpus):
+    """A kind no enrichment stage selects (an obituary) is not a rewind:
+    its count is history and stays."""
+    from django.contrib.auth.models import User
+
+    from explorer.models import Article
+
+    article = _article(corpus, "a21", "labeled")
+    Article.objects.filter(pk="a21").update(enrichment_attempts=2)
+    _decide("discovery", "cl-a21", "story", value="obituary")
+    actor, _ = User.objects.get_or_create(username="night2")
+
+    reconcile.apply_plan(reconcile.build_plan(), actor)
+
+    article.refresh_from_db()
+    assert (article.status, article.enrichment_attempts) == ("obituary", 2)
