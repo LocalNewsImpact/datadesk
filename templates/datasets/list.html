@@ -4,8 +4,8 @@
 {% block content %}
 <section class="card card-wide">
   <h1>Datasets</h1>
-  <p><a href="{% url 'datasets:create' %}">New dataset</a> ·
-     <a href="{% url 'datasets:source_create' %}">New source</a></p>
+  <p>{% if is_admin %}<a href="{% url 'datasets:create' %}">New dataset</a> ·
+     {% endif %}<a href="{% url 'datasets:source_create' %}">New source</a></p>
   <table class="grid">
     <thead>
       <tr>

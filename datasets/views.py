@@ -13,7 +13,7 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 
 from accounts.decorators import requires, requires_admin
-from accounts.privileges import READ, WRITE
+from accounts.privileges import CREATE, READ, WRITE
 
 # Decided 2026-08-23, not yet built: an editor sees the datasets they
 # hold in `dataset_list` and may change anything inside their own,
@@ -43,9 +43,17 @@ from review.services import (
 )
 
 
-@requires_admin
+@requires(CREATE)
 def dataset_list(request):
-    datasets = list(Dataset.objects.order_by("label"))
+    # An editor owns the datasets they hold (accounts/privileges.py: "they are
+    # the person who starts a dataset and then owns it"), so the list is the
+    # datasets this person may write; an admin's is every dataset. Ed Hunt,
+    # editor on LNI-Illinois, was refused his own dataset's page (2026-12-08):
+    # these two views still asked for the admin role. `create`, not `write`:
+    # a reviewer corrects records and does not run a dataset.
+    from explorer.scoping import datasets_for
+
+    datasets = list(datasets_for(request.user, CREATE).order_by("label"))
     members = dict(
         DatasetSource.objects.values_list("dataset_id")
         .annotate(n=Count("id"))
@@ -105,9 +113,9 @@ def _get_dataset(user, slug, privilege=READ):
     return dataset
 
 
-@requires_admin
+@requires(CREATE)
 def dataset_detail(request, slug):
-    dataset = _get_dataset(request.user, slug)
+    dataset = _get_dataset(request.user, slug, CREATE)
     meta = dataset.meta or {}
     error = request.session.pop("datasets_error", None)
 
@@ -383,17 +391,31 @@ def _validate_source_form(post):
     return fields, state, errors, meta
 
 
-@requires_admin
+@requires(CREATE)
 def source_create(request):
+    # An editor creates sources WITHIN the datasets they hold (user,
+    # 2026-12-08), so the choice is those datasets and one is required; an
+    # admin may also create a source that joins no dataset yet.
+    from accounts.access import is_application_admin
+    from accounts.decorators import APP
+    from explorer.scoping import datasets_for
+
+    admin = is_application_admin(request.user, APP)
+    allowed = datasets_for(request.user, CREATE).order_by("label")
     context = {
         "values": {},
         "fields": _source_form_fields({}),
         "errors": [],
-        "datasets": Dataset.objects.order_by("label"),
+        "datasets": allowed,
     }
     if request.method == "POST":
         host = request.POST.get("host", "").strip().lower()
         fields, state, errors, meta = _validate_source_form(request.POST)
+        slug = request.POST.get("dataset", "")
+        if slug and not allowed.filter(slug=slug).exists():
+            errors.append("You cannot add a source to that dataset.")
+        elif not slug and not admin:
+            errors.append("Choose the dataset the source joins.")
         if not host:
             errors.append("A host is required.")
         elif Source.objects.filter(host_norm=host).exists():
@@ -416,8 +438,8 @@ def source_create(request):
         audited_create(
             request.user, [source], action="source:create", reason=f"added {host}"
         )
-        if slug := request.POST.get("dataset"):
-            dataset = Dataset.objects.filter(slug=slug).first()
+        if slug:
+            dataset = allowed.filter(slug=slug).first()
             if dataset:
                 audited_create(
                     request.user,
