@@ -86,7 +86,12 @@ def test_every_creatable_crawler_table_is_covered():
 #: `byline_normalizations` has a unique constraint on (dataset, byline string),
 #: so there is one row per string and re-deciding one is the same row. Every
 #: other creatable table takes a second row and keeps the first as history.
-REVISABLE_BY_DESIGN = {"byline_normalizations"}
+REVISABLE_BY_DESIGN = {
+    "byline_normalizations",
+    # Closed by a person when no stage will serve it (explorer/owed.py,
+    # decided 2026-12-09); only done_at and outcome, never deleted.
+    "pipeline_rework",
+}
 
 #: Creatable tables whose rows may be taken back -- deleted by reverting the
 #: entry that created them -- but never revised. A manual place set by mistake

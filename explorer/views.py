@@ -15,7 +15,7 @@ from django.core.paginator import Paginator
 from django.db import DatabaseError
 from django.db.models import F
 from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils.functional import cached_property
 
 from accounts.access import ALL_SCOPES, is_application_admin
@@ -881,6 +881,38 @@ def blocked(request):
             "groups": groups or [],
             "blocked_total": blockages.blocked_total(rows) if rows else None,
         },
+    )
+
+
+@requires(PROCESSING_PRIVILEGE)
+def owed(request):
+    """Work a person asked for that no stage will serve, and closing it.
+
+    Live, unlike the report above it: the rows are few (an open rework row
+    on a source the work queue will not serve), and a person acting on one
+    needs the row as it is now. See explorer/owed.py.
+    """
+    from django.contrib import messages
+    from django.http import Http404
+
+    from explorer import owed as owed_work
+
+    if request.method == "POST":
+        row = owed_work.reachable(
+            request.user, PROCESSING_PRIVILEGE, request.POST.get("row", "")
+        )
+        if row is None:
+            raise Http404("No such open row")
+        try:
+            owed_work.close(request.user, row, request.POST.get("reason"))
+            messages.success(request, f"Closed rework row {row.id}.")
+        except owed_work.Refused as refused:
+            messages.error(request, str(refused))
+        return redirect("explorer:owed")
+    return render(
+        request,
+        "explorer/owed.html",
+        {"rows": owed_work.owed(request.user, PROCESSING_PRIVILEGE)},
     )
 
 

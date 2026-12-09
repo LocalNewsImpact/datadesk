@@ -173,15 +173,54 @@ CHECKS = (
         "SELECT count(*) FROM articles WHERE text_length = 0",
     ),
     (
+        STALLED,
+        "Owed, on a source no stage will serve",
+        "A person asked for this work (an open rework row), and the work "
+        "queue will not hand it out: the source is paused or retired, or it "
+        "needs a login nobody stored. Resume the source, store the login, or "
+        "close the row on the Owed page.",
+        "SELECT count(*) FROM pipeline_rework r "
+        "JOIN candidate_links cl ON cl.id = r.record_id "
+        "LEFT JOIN sources so ON so.id = cl.source_id "
+        "WHERE r.record_type = 'candidate_link' AND r.done_at IS NULL "
+        "AND (so.id IS NULL OR so.status IS NULL OR so.status <> 'active' "
+        "OR (so.requires_login IS TRUE "
+        "AND (so.auth_type IS NULL OR so.auth_secret_name IS NULL)))",
+    ),
+    (
+        STALLED,
+        "Marked for refetch, nothing asks for it",
+        "Rewound for another fetch before a rewind carried its rework row "
+        "(crawler #789). With the pipeline suspended nothing fetches it.",
+        "SELECT count(*) FROM candidate_links cl WHERE cl.status = 'refetch' "
+        "AND NOT EXISTS (SELECT 1 FROM pipeline_rework r "
+        "WHERE r.record_type = 'candidate_link' AND r.record_id = cl.id "
+        "AND r.done_at IS NULL)",
+    ),
+    (
+        STALLED,
+        "Ended by an enrichment refusal",
+        "Enrichment refused the story for good and wrote the status the "
+        "refusal means (crawler #787); the reason is on the story. Final "
+        "unless a person restores it.",
+        "SELECT count(*) FROM articles "
+        "WHERE (metadata::jsonb) ? 'enrichment_refused'",
+    ),
+    (
         INCONSISTENT,
-        "Link says paused, article finished",
-        "The link was fetched and its article went all the way through -- "
-        "932 of March's are enriched -- and the link status was never "
-        "moved off 'paused'. Nothing is blocked; the link is lying.",
+        "Link disagrees with its story",
+        "The story says finished or carries a verdict and its link says "
+        "something else. The crawler's nightly repair-link-status sets the "
+        "link from the story (crawler #791), so a count that stays up means "
+        "that step is not running. Nothing is blocked; the link is wrong.",
         "SELECT count(*) FROM candidate_links cl "
         "JOIN articles a ON a.candidate_link_id = cl.id "
-        "WHERE cl.status = 'paused' "
-        "AND a.status IN ('enriched', 'labeled', 'enrichment_skipped')",
+        "WHERE cl.status IN ('paused', 'article', 'extracted', 'wire', "
+        "'obituary', 'opinion', 'weather', 'not_article', 'paywall') "
+        "AND ((a.status IN ('enriched', 'labeled', 'enrichment_skipped', "
+        "'cleaned', 'extracted') AND cl.status <> 'extracted') "
+        "OR (a.status IN ('wire', 'obituary', 'opinion', 'weather', "
+        "'not_article', 'paywall') AND cl.status <> a.status))",
     ),
     (
         WAITING,
@@ -215,6 +254,26 @@ BY_PUBLISHER = {
         "LEFT JOIN candidate_links cl ON cl.id = t.candidate_link_id "
         "LEFT JOIN sources so ON so.id = cl.source_id "
         "WHERE t.http_status_code = 404 GROUP BY 1 ORDER BY 2 DESC LIMIT 8"
+    ),
+    "Owed, on a source no stage will serve": (
+        "SELECT coalesce(so.canonical_name, so.host, cl.source) AS publisher, "
+        "count(*) FROM pipeline_rework r "
+        "JOIN candidate_links cl ON cl.id = r.record_id "
+        "LEFT JOIN sources so ON so.id = cl.source_id "
+        "WHERE r.record_type = 'candidate_link' AND r.done_at IS NULL "
+        "AND (so.id IS NULL OR so.status IS NULL OR so.status <> 'active' "
+        "OR (so.requires_login IS TRUE "
+        "AND (so.auth_type IS NULL OR so.auth_secret_name IS NULL))) "
+        "GROUP BY 1 ORDER BY 2 DESC LIMIT 8"
+    ),
+    "Marked for refetch, nothing asks for it": (
+        "SELECT coalesce(so.canonical_name, so.host, cl.source) AS publisher, "
+        "count(*) FROM candidate_links cl "
+        "LEFT JOIN sources so ON so.id = cl.source_id "
+        "WHERE cl.status = 'refetch' AND NOT EXISTS (SELECT 1 FROM "
+        "pipeline_rework r WHERE r.record_type = 'candidate_link' "
+        "AND r.record_id = cl.id AND r.done_at IS NULL) "
+        "GROUP BY 1 ORDER BY 2 DESC LIMIT 8"
     ),
     "Body is still ROT47 ciphertext": (
         "SELECT coalesce(so.canonical_name, so.host) AS publisher, count(*) "

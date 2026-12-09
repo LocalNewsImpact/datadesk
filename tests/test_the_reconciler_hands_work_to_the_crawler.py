@@ -335,14 +335,16 @@ def test_a_row_is_written_only_for_a_change_that_was_applied(corpus, reviewer):
     assert _owed() == []
 
 
-def test_the_rework_table_is_creatable_and_nothing_else(corpus):
-    """Through `audited_create` only. Nothing updates or deletes a row
-    from this side: the crawler closes them, and closed is the record."""
+def test_the_rework_table_is_created_closed_and_never_deleted(corpus):
+    """Created through `audited_create`. Closed here only by a person, for
+    work no stage will serve (explorer/owed.py, decided 2026-12-09: the
+    console is the crawler's control plane) -- `done_at` and `outcome` and
+    nothing else. Never deleted: closed is the record."""
     from explorer.models import PipelineRework
     from review import services
 
     assert PipelineRework in services.CREATABLE
-    assert PipelineRework not in services.WRITABLE
+    assert set(services.WRITABLE[PipelineRework]) == {"done_at", "outcome"}
     assert PipelineRework not in services.DELETABLE
 
 

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Owed work no stage will serve — Datadesk{% endblock %}
+
+{% block content %}
+<section class="card card-wide">
+  <h1>Owed work no stage will serve</h1>
+  <p class="hint">
+    Somebody asked the crawler for this work (an open rework row), and the
+    work queue will not hand it out: the publisher is paused or retired, or
+    it needs a login nobody stored. Most of the time the fix is the
+    publisher -- resume it from the
+    <a href="{% url 'review:queue' %}#paused-sources">review queue</a>, or
+    store its login -- and the work then runs. Close a row only when the
+    work is no longer wanted; the row records that you closed it and why.
+  </p>
+
+  {% if rows %}
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Publisher</th>
+        <th>Link</th>
+        <th>Stage</th>
+        <th>Asked by, when, why</th>
+        <th>Why it is not served</th>
+        <th>Close</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>
+          {% if row.link.source %}
+          <a href="{% url 'datasets:source_edit' row.link.source.id %}">{{ row.link.source.canonical_name|default:row.link.source.host }}</a>
+          {% else %}<span class="muted">no source</span>{% endif %}
+        </td>
+        <td>{% if row.link %}<a href="{{ row.link.url }}" rel="noopener noreferrer" target="_blank">{{ row.link.url|truncatechars:60 }}</a>{% else %}{{ row.record_id }}{% endif %}</td>
+        <td>{{ row.stage }}</td>
+        <td>
+          {{ row.requested_by }}, {{ row.requested_at|date:"M j, Y" }}
+          <div class="muted">{{ row.reason|default:"" }}</div>
+        </td>
+        <td>{{ row.why }}</td>
+        <td>
+          <form method="post" class="inline-form">
+            {% csrf_token %}
+            <input type="hidden" name="row" value="{{ row.id }}">
+            <input type="text" name="reason" required placeholder="Why it is no longer wanted"
+                   aria-label="Why rework row {{ row.id }} is no longer wanted">
+            <button type="submit">Close</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="notice">No owed work is waiting on a publisher the crawler will not serve.</p>
+  {% endif %}
+</section>
+{% endblock %}
