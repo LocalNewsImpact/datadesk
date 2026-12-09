@@ -3728,3 +3728,12 @@ td.outlier { background: color-mix(in srgb, var(--tone-bad) 8%, transparent); }
 }
 .cin-form .coder-pick-list label.check { display: flex; gap: var(--s-2); align-items: baseline; font-size: var(--fs-sm); }
 .cin-form .coder-pick-list .quiet { color: var(--text-3); font-size: var(--fs-xs); }
+
+/* "(nn)" beside a review queue: how much is waiting for the bar's dataset
+   and dates (review/nav_counts.py). Quiet, because it is a count, not an
+   alert. */
+.nav-item .nav-queue-count {
+  margin-left: 0.3rem;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}

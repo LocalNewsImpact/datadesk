@@ -114,11 +114,13 @@ SECTION_GROUPS = (
         "sections": (
             {
                 "url": "review:proposals",
+                "counted": True,
                 "label": "Sources",
                 "note": "Publisher records the scan flagged, awaiting a decision.",
             },
             {
                 "url": "review:discovery",
+                "counted": True,
                 "label": "Discovery",
                 "note": (
                     "URLs judged before any body was fetched, awaiting a " "decision."
@@ -126,6 +128,7 @@ SECTION_GROUPS = (
             },
             {
                 "url": "review:queue",
+                "counted": True,
                 "label": "Extraction",
                 "note": "Articles automated triage could not use, awaiting a decision.",
             },
@@ -134,6 +137,7 @@ SECTION_GROUPS = (
                 # an article is extracted and enriched before anybody can
                 # tell that the enrichment placed it nowhere.
                 "url": "review:geography",
+                "counted": True,
                 "label": "Geography",
                 "note": (
                     "Articles enrichment could not place, awaiting a "
@@ -146,6 +150,7 @@ SECTION_GROUPS = (
                 # carrying it has been kept as local news, and the reports
                 # this feeds count people per newsroom.
                 "url": "review:bylines",
+                "counted": True,
                 "label": "Bylines",
                 "note": (
                     "Byline strings that look like a misspelling, a title "
@@ -404,6 +409,8 @@ def _rendered(section):
         "href": site or reverse(section["url"]),
         "url": None if site else section["url"],
         "external": bool(site),
+        # Whether the nav shows how much is waiting (review/nav_counts.py).
+        "counted": bool(section.get("counted")),
     }
 
 

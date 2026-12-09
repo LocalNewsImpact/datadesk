@@ -565,6 +565,17 @@ def _queue_as_it_was_left(request):
 
 
 @requires(WRITE)
+def nav_counts(request):
+    """The review nav's "(nn)", as JSON: one count per queue for the bar's
+    dataset and dates and this person's datasets (review/nav_counts.py).
+    Asked by the page after it has drawn, because one count can take
+    seconds against production."""
+    from review import nav_counts as counting
+
+    return JsonResponse(counting.counts_for(request))
+
+
+@requires(WRITE)
 def queue(request):
     """Articles automated triage flagged, with what a human needs to judge
     them: captured text length, the reason given, the CIN label, the

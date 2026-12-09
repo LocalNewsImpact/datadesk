@@ -80,7 +80,7 @@
           <a class="nav-item nav-external" href="{{ section.href }}"
              title="{{ section.note }}">{{ section.label }}<span class="nav-away" aria-label="opens another console">&#8599;</span></a>
           {% else %}
-          <a class="nav-item {% nav_active section.url %}" href="{{ section.href }}">{{ section.label }}</a>
+          <a class="nav-item {% nav_active section.url %}" href="{{ section.href }}">{{ section.label }}{% if section.counted %} <span class="nav-queue-count" data-queue-count="{{ section.url }}" hidden></span>{% endif %}</a>
           {% endif %}
           {% endfor %}
         </div>
@@ -146,5 +146,8 @@
       </footer>
     </div>
   </div>
+{% if may_write %}
+<script src="{% static 'js/nav-counts.js' %}" data-counts-url="{% url 'review:nav_counts' %}"></script>
+{% endif %}
 </body>
 </html>
