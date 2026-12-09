@@ -134,6 +134,20 @@ marked on the way down.
           <span class="sub wire-note">
             <span class="chip" data-wire="{{ article.wire_check_status|wire_tone }}" title="{{ article.wire_check_status }}">{{ article.wire_check_status|wire_label }}{% if article.wire_services %}: {{ article.wire_services|join:", " }}{% endif %}</span>
           </span>
+          {% comment %}
+          What this story has been through before: every time the pipeline
+          was asked to work on it again, and what came of it. A story that
+          comes back after a failed re-fetch looked like a first visit.
+          {% endcomment %}
+          {% if article.history %}
+          <span class="sub history">Before:
+            {% for h in article.history %}
+            <span class="history-item{% if not h.done %} pending{% endif %}">{{ h.at|date:"M j" }} · {{ h.what }}{% if h.by %} ({{ h.by }}){% endif %} → {{ h.came_to }}</span>
+            {% endfor %}
+          </span>
+          {% else %}
+          <span class="sub history first">No earlier attempts</span>
+          {% endif %}
         </td>
         <td data-label="What the article has">
           {% if article.primary_label %}

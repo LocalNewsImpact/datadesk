@@ -29,6 +29,8 @@ def _stub(pk, *, has_paywall=False, requires_login=False):
         host_norm=f"{pk}.example",
         has_paywall=has_paywall,
         requires_login=requires_login,
+        # A login the crawler can use is the flag AND a stored secret.
+        auth_secret_name=f"publisher-auth-{pk}" if requires_login else None,
     )
     link = CandidateLink.objects.create(
         id=f"c-{pk}",
@@ -108,3 +110,7 @@ def test_only_a_walled_site_with_no_login_makes_a_stub_final(crawler_schema):
     assert stub_is_final(_stub("b")) is False
     assert stub_is_final(_stub("c", has_paywall=True, requires_login=True)) is False
     assert stub_is_final(_stub("d", requires_login=True)) is False
+    # Flagged as needing a login, with none stored: nothing to sign in with.
+    flagged = _stub("e", has_paywall=True, requires_login=True)
+    flagged.candidate_link.source.auth_secret_name = None
+    assert stub_is_final(flagged) is True

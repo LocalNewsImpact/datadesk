@@ -33,7 +33,13 @@ def _article(pk, *, logs_in=False, link_status="not_article", **kwargs):
     host = "yakimaherald.com" if logs_in else "khq.com"
     source, _ = Source.objects.get_or_create(
         id=f"s-{host}",
-        defaults={"host": host, "host_norm": host, "requires_login": logs_in},
+        defaults={
+            "host": host,
+            "host_norm": host,
+            "requires_login": logs_in,
+            # Logging in needs a login stored, not only the flag.
+            "auth_secret_name": "publisher-auth-yakimaherald-com" if logs_in else None,
+        },
     )
     link = CandidateLink.objects.create(
         id=f"c{pk}", source_id=source.id, url=f"https://{host}/{pk}", status=link_status

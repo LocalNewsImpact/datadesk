@@ -160,6 +160,93 @@ def answered_questions(article_ids):
     )
 
 
+#: What a finished re-work came to, in a reviewer's words. An outcome not
+#: here is shown as written.
+REWORK_OUTCOMES = {
+    "extracted": "fetched and extracted",
+    "article": "fetched and extracted",
+    "404": "page gone (404)",
+    "paywall": "still a paywall stub",
+    "not_article": "not an article",
+    "no_story_text": "no story text",
+    "failed_max_attempts": "the fetch failed every retry",
+    "refetch_cleared": "the re-fetch was cancelled",
+    "enriched": "enriched",
+    "in_review": "held for review",
+    "enrichment_skipped": "enrichment skipped",
+}
+
+
+#: How a rework's recorded reason begins, and what that was in words.
+_ASKED = (
+    ("refetch:", "Fetched again"),
+    ("review: restore", "Restored"),
+    ("review: accept", "Accepted"),
+    ("extraction: reject", "Rejected"),
+    ("discovery:", "Discovery"),
+)
+
+
+def _what_was_asked(reason: str) -> str:
+    """The rework's reason, as what somebody asked for."""
+    reason = (reason or "").strip()
+    for prefix, said in _ASKED:
+        if reason.lower().startswith(prefix):
+            rest = reason[len(prefix) :].strip(" :,")
+            while rest.lower().startswith("refetch:"):  # "refetch: refetch: ..."
+                rest = rest[len("refetch:") :].strip()
+            return f"{said}: {rest}" if rest else said
+    return reason or "Worked on again"
+
+
+def history_for(articles):
+    """What each of these articles has been through before: every time the
+    pipeline was asked to work on it again, and what came of it.
+
+    {article id: [{"at", "by", "what", "came_to", "done"}]}, oldest first.
+    From the crawler's own `pipeline_rework` rows, on the article or on its
+    link -- one query for the page. A story that comes back to the queue
+    after a re-fetch looked like a first visit; this says it is not.
+    """
+    from django.db.models import Q
+
+    from explorer.models import PipelineRework
+
+    ids = {str(a.id) for a in articles}
+    by_link = {
+        str(a.candidate_link_id): str(a.id)
+        for a in articles
+        if getattr(a, "candidate_link_id", None)
+    }
+    history = {i: [] for i in ids}
+    rows = PipelineRework.objects.filter(
+        Q(record_type="article", record_id__in=list(ids))
+        | Q(record_type="candidate_link", record_id__in=list(by_link))
+    ).order_by("requested_at")
+    for row in rows:
+        if row.record_type == "article":
+            article_id = row.record_id
+        else:
+            article_id = by_link.get(row.record_id)
+        if article_id not in history:
+            continue
+        who = (row.requested_by or "").split("@")[0]
+        history[article_id].append(
+            {
+                "at": row.requested_at,
+                "by": who,
+                "what": _what_was_asked(row.reason),
+                "came_to": (
+                    REWORK_OUTCOMES.get(row.outcome, row.outcome or "")
+                    if row.done_at
+                    else "not done yet"
+                ),
+                "done": row.done_at is not None,
+            }
+        )
+    return history
+
+
 def decisions_for(article_ids):
     """The decision on each question asked of these articles.
 
@@ -611,10 +698,35 @@ def can_reextract(article) -> bool:
 
 
 def _publisher_logs_in(article) -> bool:
-    """Whether the crawler signs in to this article's publisher."""
+    """Whether the crawler signs in to this article's publisher: it is
+    marked as needing a login AND one is stored (`auth_secret_name`, the
+    Secret Manager name the crawler reads). The flag alone offered "Fetch
+    again, logged in" on publishers the crawler had no login for, and the
+    fetch came back the same stub."""
     link = getattr(article, "candidate_link", None)
     source = getattr(link, "source", None)
-    return bool(getattr(source, "requires_login", False))
+    return bool(
+        getattr(source, "requires_login", False)
+        and getattr(source, "auth_secret_name", None)
+    )
+
+
+def _walled_without_a_login(article) -> bool:
+    """A publisher that walls its stories and that the crawler cannot sign
+    in to: fetching again brings back the same stub."""
+    link = getattr(article, "candidate_link", None)
+    source = getattr(link, "source", None)
+    walled = bool(getattr(source, "has_paywall", False))
+    return walled and not _publisher_logs_in(article)
+
+
+def _what_fetching_again_does(article) -> str:
+    if _walled_without_a_login(article):
+        return (
+            "No login is stored for this paywalled site, so the page will "
+            "likely come back as the same stub. Add one on the Paywalls page."
+        )
+    return "Fetch the page again on the next extraction run"
 
 
 #: The extraction type a reviewer picks for a teaser or a login wall.
@@ -1098,6 +1210,7 @@ EXTRACTION_QUEUE = kernel.register(
                 name=FETCH_AGAIN,
                 label="Fetch again",
                 sublabel="Fetch the page again on the next extraction run",
+                sublabel_for=_what_fetching_again_does,
                 past="sent to be fetched again",
                 tone="fix",
             ),
