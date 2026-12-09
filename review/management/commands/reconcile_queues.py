@@ -41,7 +41,10 @@ class Command(BaseCommand):
 
         plan = reconcile.build_plan()
 
-        if not plan.changes and not plan.skipped:
+        # A plan of rework rows alone is work (plan item V3): a disposition
+        # that owes a stage and moves nothing is a repair, and returning here
+        # wrote none of them.
+        if not plan.changes and not plan.skipped and not plan.rework:
             self.stdout.write("Nothing to reconcile.")
             return
 

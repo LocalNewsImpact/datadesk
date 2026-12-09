@@ -251,6 +251,36 @@ def _answered_later(at, other, key):
     return later is not None and at is not None and later > at
 
 
+def _latest_decision_at():
+    """When a person last decided about each record, keyed as rework rows are.
+
+    The extraction queue decides about an article, discovery about a link.
+    A rework row answers the decision it was written for, and no later one:
+    a story held, restored, held again and restored again is owed the work
+    a second time. Counting any row, open or closed, as "already asked" left
+    the second restore with nothing asking for it (plan item B9).
+    """
+    latest = {}
+    queues = (("extraction", "article"), ("discovery", "candidate_link"))
+    for queue, record_type in queues:
+        for subject_id, at in _decided_at(queue).items():
+            latest[(record_type, str(subject_id))] = at
+    return latest
+
+
+def _already_asked(row_type, record_id, done_at, requested_at, decided):
+    """Whether a rework row already answers the latest decision about it.
+
+    Open: the ask is outstanding, and asking twice is the same ask. Closed:
+    only if it was written at or after the latest decision -- a row from
+    before it answered an earlier decision.
+    """
+    if done_at is None:
+        return True
+    at = decided.get((row_type, str(record_id)))
+    return at is None or requested_at is None or requested_at >= at
+
+
 def plan_not_a_story(plan):
     """A URL that should never have been fetched, and everything
     downstream of it.
@@ -426,10 +456,27 @@ def plan_kind_mismatch(plan):
             "id", "status", "meta"
         )
     }
+    # THE LINK AND ITS STORY MOVE TOGETHER (plan item B10). The story loop
+    # below gives way where the extraction queue answered about the article
+    # after this discovery ruling; this loop did not, so it moved the link
+    # to `article` while the story stayed `labeled` -- 7 such pairs on
+    # 2026-12-08. The same guard, read from the link's articles.
+    decided_at = _decided_at("discovery")
+    in_extraction = _decided_at("extraction")
+    articles_of = {}
+    for article_id, link_id in Article.objects.filter(
+        candidate_link_id__in=list(decided)
+    ).values_list("id", "candidate_link_id"):
+        articles_of.setdefault(link_id, []).append(article_id)
     for link_id, kind in decided.items():
         link = links.get(link_id)
         if link is None:
             plan.refuse(link_id, "link no longer exists")
+            continue
+        if any(
+            _answered_later(decided_at.get(link_id), in_extraction, article_id)
+            for article_id in articles_of.get(link_id, ())
+        ):
             continue
         if link.status == REFETCH_LINK:
             # A fetch somebody asked for and extraction has not made yet.
@@ -474,8 +521,6 @@ def plan_kind_mismatch(plan):
     # withheld kind is a kind no enrichment stage selects, so an article
     # sitting at a published status contradicts the reviewer -- unless the
     # extraction queue has said something about the article since.
-    decided_at = _decided_at("discovery")
-    in_extraction = _decided_at("extraction")
     for article in Article.objects.filter(candidate_link_id__in=list(decided)).only(
         "id", "status", "text", "candidate_link_id"
     ):
@@ -683,9 +728,11 @@ def plan_work_a_disposition_still_owes(plan):
     articles at `cleaned`, 105 have one and 345 are the pipeline's own
     backlog, which is not asked for. Of 85,189 at `labeled`, 46.
 
-    A row already present, open OR closed, means the record has been asked
-    for. A closed row means a stage carried it; the disposition never goes
-    away, so re-asking on it would redo the work every night forever.
+    A row already present, open, or closed after the latest decision about
+    the record, means the record has been asked for: a stage carried it, and
+    the disposition never goes away, so re-asking on it would redo the work
+    every night forever. A closed row from BEFORE the latest decision answered
+    an earlier one, and the new decision earns its own row (plan item B9).
     """
     from lnic_contracts import discovery_verdict
 
@@ -760,10 +807,14 @@ def plan_work_a_disposition_still_owes(plan):
     if not owed:
         return
 
+    decided = _latest_decision_at()
     asked = {
         (row.record_type, row.record_id, row.stage)
         for row in PipelineRework.objects.filter(
             record_id__in=[record_id for _, record_id, _, _ in owed]
+        )
+        if _already_asked(
+            row.record_type, row.record_id, row.done_at, row.requested_at, decided
         )
     }
     for record_type, record_id, stage, verb in owed:
@@ -885,15 +936,19 @@ def _request_rework(plan, user, moved):
     # disposition that sent it back never goes away, so re-asking would
     # redo the work every night forever.
     repaired = {(c.model, str(c.pk)) for c in plan.repairs}
+    decided = _latest_decision_at()
     rows = PipelineRework.objects.filter(
         record_id__in=[row.record_id for row in wanted]
-    ).values_list("record_type", "record_id", "stage", "done_at")
+    ).values_list("record_type", "record_id", "stage", "done_at", "requested_at")
     outstanding = {
         (record_type, record_id, stage)
-        for record_type, record_id, stage, done_at in rows
+        for record_type, record_id, stage, done_at, requested_at in rows
         if done_at is None
-        or (record_type if record_type == "article" else "candidate_link", record_id)
-        in repaired
+        or (
+            (record_type if record_type == "article" else "candidate_link", record_id)
+            in repaired
+            and _already_asked(record_type, record_id, done_at, requested_at, decided)
+        )
     }
     fresh = [
         PipelineRework(
