@@ -17,21 +17,6 @@
   </p>
   {% else %}
 
-  {% if show_filter %}
-  <form method="get" action="{% url 'explorer:processing' %}" class="filter-bar"
-        hx-get="{% url 'explorer:processing' %}" hx-target="#stream"
-        hx-trigger="change, submit" hx-push-url="true">
-    <label>Dataset
-      <select name="dataset">
-        <option value="">all mine</option>
-        {% for d in datasets %}
-        <option value="{{ d.slug }}" {% if dataset == d.slug %}selected{% endif %}>{{ d.label }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <noscript><button type="submit">Filter</button></noscript>
-  </form>
-  {% endif %}
 
   {% comment %}
     The poll re-requests only this subtree, so a refresh costs the panel

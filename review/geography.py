@@ -150,10 +150,17 @@ def needs_geography(dataset=None, since=None, until=None, county=None, newsroom=
         from review.queue import _in_dataset
 
         rows = _in_dataset(rows, dataset)
-    if since:
-        rows = rows.filter(publish_date__gte=since)
-    if until:
-        rows = rows.filter(publish_date__lt=until)
+    # The publish date, or when it was captured where it has none -- the
+    # date every page reads (explorer/scope.py). On publish_date alone an
+    # undated story fell out of every bounded range.
+    from review.queue import _dated_before, _dated_on_or_after, _dated_within
+
+    if since and until:
+        rows = rows.filter(_dated_within(since, until))
+    elif since:
+        rows = rows.filter(_dated_on_or_after(since))
+    elif until:
+        rows = rows.filter(_dated_before(until))
     if county:
         # On the SOURCE, not the candidate link. `candidate_links` has no
         # county column; writing one raises FieldError the first time

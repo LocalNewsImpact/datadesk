@@ -27,13 +27,11 @@
   {% include "review/_queue_facets.html" %}
 
   {% comment %}
-  The same filter bar the other two queues carry, in the same order a
-  reviewer narrows: which dataset, over what period, and what has already
-  been said. Discovery adds nothing of its own — there is no byline, no
-  detection method and no CIN label on a URL nobody has fetched.
+  What has already been said. The dataset and the dates are the bar's under
+  the header (explorer/scope.py); here the dates are when each link was
+  found, since a URL nobody has fetched has no publish date.
   {% endcomment %}
-  <form method="get" action="{% url 'review:discovery' %}" class="filter-bar"
-        data-default-days="{{ default_days|default:'30' }}">
+  <form method="get" action="{% url 'review:discovery' %}" class="filter-bar">
     <input type="hidden" name="stratum" value="{{ stratum }}">
     {% include "review/_queue_filters.html" %}
     <noscript><button type="submit">Filter</button></noscript>

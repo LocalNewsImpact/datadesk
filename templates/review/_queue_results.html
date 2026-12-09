@@ -183,12 +183,9 @@ broken page rather than a quiet one.
 {% endcomment %}
 <p class="notice empty-queue">
   <strong>Nothing flagged under these filters.</strong>
-  {% if not params.days or params.days != "all" %}
-  The queue is showing
-  {% if params.days %}the window you chose{% else %}the last 30 days{% endif %};
-  nothing was flagged in it. <a href="?{{ params.urlencode }}&amp;days=all"
-     hx-get="{% url 'review:queue' %}?{{ params.urlencode }}&amp;days=all"
-     hx-target="#queue-results" hx-indicator="#queue-results">Look at everything</a>
+  {% if scope.days != "all" %}
+  The queue is showing {{ scope.describe|lower }}, from the bar above;
+  nothing was flagged in it. <a href="{% url 'review:queue' %}?days=all">Look at everything</a>
   to see older work.
   {% else %}
   Either triage passed everything here, or the filters are narrower than the data.

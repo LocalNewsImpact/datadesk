@@ -420,6 +420,35 @@ input[type="checkbox"], input[type="radio"] {
    Filter bar
    =========================================================================== */
 
+/* The one dataset and date range every page reads (explorer/scope.py). */
+.scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  align-items: center;
+  padding: var(--s-2) var(--s-5);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: var(--fs-sm, 0.875rem);
+}
+
+.scope-bar label {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-weight: 600;
+}
+
+.scope-bar .js-scope-custom {
+  display: inline-flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.scope-bar .js-scope-custom[hidden] {
+  display: none;
+}
+
 .filter-bar {
   display: flex;
   flex-wrap: wrap;

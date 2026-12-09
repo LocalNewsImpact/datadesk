@@ -327,3 +327,14 @@ def crawler_schema():
         for table in reversed(list(_CRAWLER_TABLES)):
             c.execute(f"DROP TABLE {table}")
         c.execute("DROP FUNCTION an_article_takes_its_links_dataset()")
+
+
+@pytest.fixture(autouse=True)
+def _every_date_unless_a_test_says_otherwise(monkeypatch):
+    """The page tests' corpus is dated (March 2026), the bar's default is
+    the last 30 days, and a test should not pass or fail with the clock.
+    Every test starts on "Everything"; the real default is asserted in
+    tests/test_one_dataset_and_date_for_every_page.py."""
+    from explorer import scope
+
+    monkeypatch.setattr(scope, "DEFAULT_DAYS", scope.ALL)

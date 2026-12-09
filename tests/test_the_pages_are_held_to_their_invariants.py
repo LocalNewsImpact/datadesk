@@ -59,9 +59,15 @@ def test_a_question_always_lifts_the_narrowing():
 def test_the_bounds_of_a_range_are_scopes_and_are_remembered():
     """A custom range that is not remembered comes back with no bounds,
     which reads as the whole corpus."""
+    from explorer import scope
+
+    # Remembered by the bar every page shares (explorer/scope.py), not by
+    # the queue's own memory.
     for bound in ("since", "until"):
-        assert bound in QUEUE_FILTER_KEYS
+        assert bound in scope.KEYS
         assert bound in q._SCOPES
+    kept = scope._clean({"days": "custom", "since": "2026-03-01"}, None)
+    assert (kept.days, kept.since) == ("custom", "2026-03-01")
 
 
 # --- the landing view ---------------------------------------------------------

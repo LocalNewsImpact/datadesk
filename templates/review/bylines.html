@@ -27,14 +27,13 @@
   cannot be read right now.</p>
   {% endif %}
 
+  {% if not dataset %}
+  <p class="notice">
+    Choose a dataset in the bar above. A byline ruling belongs to one
+    dataset, so this page works one at a time.
+  </p>
+  {% endif %}
   <form method="get" class="action-bar">
-    <label>Directory
-      <select name="dataset">
-        {% for d in datasets %}
-        <option value="{{ d.slug }}" {% if dataset == d.slug %}selected{% endif %}>{{ d.label }}</option>
-        {% endfor %}
-      </select>
-    </label>
     {% comment %}
     The signals are the reasons, and each is a different judgement: a
     misspelling is compared against the standard, a title is trimmed off, a

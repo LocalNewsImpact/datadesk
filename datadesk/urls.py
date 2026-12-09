@@ -24,6 +24,7 @@ urlpatterns = [
     path("_health", views.health, name="health"),
     # A bookmark for a phone, deliberately outside the navigation.
     path("status/", status.status, name="status"),
+    path("scope/", views.set_scope, name="set_scope"),
     path("explorer/", include("explorer.urls")),
     path("review/", include("review.urls")),
     path("manage/", include("datasets.urls")),
