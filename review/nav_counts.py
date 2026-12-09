@@ -74,7 +74,11 @@ def _discovery(user, selected, params):
     from review import discovery
     from review.views import _decided_candidate_links, _discovery_rows, _subject_of
 
-    start, end = discovery.window_for(params)
+    # What is waiting: never older than the queue's MAX_AGE_DAYS, as on
+    # the page.
+    start, end = discovery.waiting_window(
+        *discovery.window_for(params, default_days=discovery.MAX_AGE_DAYS)
+    )
     dataset = ""
     if selected.dataset:
         dataset = (
