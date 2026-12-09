@@ -616,6 +616,26 @@ NOT_STORY_KINDS = tuple(
 )
 
 
+#: A link in one of these the pipeline has fetched and extracted already:
+#: it kept the story, or filtered it out as wire, an obituary, opinion or
+#: weather. The random sample draws them as readily as any other, so the
+#: queue holds them, and "It is a story" on one used to send a finished
+#: story back to be fetched again.
+ALREADY_FETCHED = KEPT_STATUSES | FILTERED_OUT_STATUSES
+
+
+def already_fetched(verification) -> bool:
+    link = getattr(verification, "candidate_link", None)
+    status = (getattr(link, "status", "") or "").strip().lower()
+    return status in ALREADY_FETCHED
+
+
+def _what_it_is_a_story_does(verification) -> str:
+    if already_fetched(verification):
+        return "Already fetched — this records your answer; nothing is fetched again"
+    return "Back to the pipeline — it gets fetched on the next run"
+
+
 def apply_discovery(verification, verb, value, user):
     """Carry out one discovery decision and say what it wrote.
 
@@ -649,7 +669,13 @@ def apply_discovery(verification, verb, value, user):
     before = getattr(link, "status", "") or ""
     after = before
 
-    if verb.name == IT_IS_A_STORY and link is not None:
+    fetched = already_fetched(verification)
+    if verb.name == IT_IS_A_STORY and link is not None and fetched:
+        # The pipeline fetched it and found a story: the answer agrees with
+        # what happened, and is a label for the classifier, not an
+        # instruction. Nothing is written on the crawler.
+        pass
+    elif verb.name == IT_IS_A_STORY and link is not None:
         # Both halves, in one write. The status says "fetch this again";
         # the verdict says what the reviewer decided it is, and without
         # it the pipeline re-classifies the URL with the model that
@@ -714,6 +740,7 @@ def apply_discovery(verification, verb, value, user):
             "storysniffer_result": verification.storysniffer_result,
             "margin": verification.verification_confidence,
             "recorded_status": verification.new_status,
+            "already_fetched": already_fetched(verification),
         },
         "reason": "",
     }
@@ -738,6 +765,9 @@ DISCOVERY_QUEUE = kernel.register(
                 name=IT_IS_A_STORY,
                 label="It is a story",
                 sublabel="Back to the pipeline — it gets fetched on the next run",
+                # Per row: a link the pipeline already fetched is not sent
+                # back to be fetched again (`ALREADY_FETCHED`).
+                sublabel_for=_what_it_is_a_story_does,
                 past="restored",
                 tone="fix",
                 takes_value=True,

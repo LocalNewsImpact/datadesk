@@ -2658,6 +2658,11 @@ table.rec-table.queue-rows tbody th .rec-read { overflow-wrap: anywhere; }
 .queue-rows th .byline { margin-top: .25rem; }
 /* The wire verdict sits under the status it qualifies and matches it. */
 .queue-rows .wire-note { margin-top: .25rem; }
+/* What the story has been through before: one line per earlier attempt. */
+.queue-rows .history { display: block; margin-top: .3rem; }
+.queue-rows .history-item { display: block; }
+.queue-rows .history-item.pending { font-style: italic; }
+.queue-rows .history.first { color: var(--text-3); }
 .queue-rows .wire-note .chip { font-size: .7rem; }
 
 /* ===========================================================================

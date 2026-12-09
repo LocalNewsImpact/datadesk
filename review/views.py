@@ -677,10 +677,13 @@ def queue(request):
         # Decisions already made, for the rows shown under `state=all`.
         # Read in one query for the page rather than per row.
         decided = dispositions.decisions_for([a.id for a in page])
+        # What each has been through before, one query for the page.
+        history = dispositions.history_for(list(page))
         for article in page:
             article.decision = decided.get(
                 (str(article.id), dispositions.current_question(article, article.stage))
             )
+            article.history = history.get(str(article.id), [])
         # Clustered by publisher, the way the proposals queue clusters by
         # record: one header, then the rows under it. Fifty separate cards
         # each repeating the same publisher is fifty headings to read past,
