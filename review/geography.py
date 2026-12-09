@@ -137,6 +137,13 @@ def needs_geography(dataset=None, since=None, until=None, county=None, newsroom=
 
     rows = rows.exclude(with_the_pipeline())
 
+    # NOT A FORECAST. A forecast covers a viewing area, not a place, and
+    # the only answer to "where did this happen?" is "No place in it":
+    # 56 of the first 149 such answers, on 2026-12-09, were TV forecasts
+    # the crawler had not labelled `weather` ("First Alert: Warmer but
+    # windy today"). Read here until the crawler's detector catches them.
+    rows = rows.exclude(id__in=_forecast_ids(rows))
+
     if dataset:
         # BY SLUG, THROUGH THE DATASET. `articles.dataset_id` holds the
         # dataset's UUID and the filter bar offers slugs, so
@@ -170,6 +177,31 @@ def needs_geography(dataset=None, since=None, until=None, county=None, newsroom=
     if newsroom:
         rows = rows.filter(candidate_link__source_id=newsroom)
     return rows
+
+
+def _forecast_ids(rows):
+    """The IDs among `rows` that are weather forecasts (`review.forecasts`),
+    read from each story's headline and opening only.
+
+    The database first keeps only stories whose headline or opening has a
+    weather word at all (`WEATHER_WORDS`), so the full test reads a handful
+    of rows, not the whole population: reading every opening added a
+    second to each of the several counts a queue page makes.
+    """
+    from django.db.models.functions import Substr
+
+    from review.forecasts import OPENING_CHARS, WEATHER_WORDS, is_forecast
+
+    candidates = (
+        rows.annotate(opening=Substr("text", 1, OPENING_CHARS))
+        .filter(Q(title__iregex=WEATHER_WORDS) | Q(opening__iregex=WEATHER_WORDS))
+        .values_list("id", "title", "opening")
+    )
+    return [
+        article_id
+        for article_id, title, opening in candidates
+        if is_forecast(title, opening)
+    ]
 
 
 def publisher_state(article):
