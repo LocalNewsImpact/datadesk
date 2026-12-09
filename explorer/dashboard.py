@@ -30,6 +30,7 @@ STATUS_NOTES = {
     "labeled": "CIN label assigned, awaiting enrichment",
     "not_article": "Triage judged the capture unusable",
     "out_of_scope": "Legacy automated scope exclusion",
+    "expired": "Not processed within 30 days of discovery; final",
 }
 STATUS_ORDER = list(STATUS_NOTES)
 

@@ -54,7 +54,11 @@ IMPORTABLE_FIELDS = WRITABLE[Article]
 #: name is derived from the host after Secret Manager has accepted the
 #: credentials; a column naming one would let an upload point a publisher
 #: at another publisher's credentials.
-_NOT_IMPORTABLE = {"auth_secret_name"}
+#:
+#: A source's operational state (`status`, `paused_at`, `paused_reason`) is
+#: writable so a person can pause and resume a publisher on purpose, one at
+#: a time, with a reason. A column in a spreadsheet is not that.
+_NOT_IMPORTABLE = {"auth_secret_name", "status", "paused_at", "paused_reason"}
 
 
 def importable_fields(target):

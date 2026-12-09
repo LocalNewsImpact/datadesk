@@ -192,6 +192,8 @@ STATUS_LABELS = {
     "not_article": "Not an article",
     "out_of_scope": "Out of scope",
     "extracted": "Extracted",
+    # Nobody processed it within 30 days of discovery (crawler #790, #794).
+    "expired": "Expired unprocessed",
 }
 
 

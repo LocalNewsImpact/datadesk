@@ -80,6 +80,13 @@ class Source(CrawlerModel):
     owner = models.TextField(null=True)
     type = models.TextField(null=True)
     status = models.TextField(null=True, default="active")
+    #: Written with `status` when a source is paused -- by the crawler when a
+    #: publisher refuses it (a challenge page, an HTTP 403), or by a person
+    #: here -- and cleared when it is resumed. The audit log keeps what they
+    #: were. A paused source holds every record of it: no stage serves it
+    #: and nothing of it expires (crawler #790, #794).
+    paused_at = models.DateTimeField(null=True, blank=True)
+    paused_reason = models.TextField(null=True, blank=True)
     meta = DecodedJSONField(db_column="metadata", null=True)
     # NOT NULL without server defaults in the crawler's schema; creation
     # must supply them (see create_crawler_write_role.sql INSERT columns).

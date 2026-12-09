@@ -99,7 +99,8 @@ _CRAWLER_TABLES = {
     "sources": (
         "(id VARCHAR PRIMARY KEY, host VARCHAR, host_norm VARCHAR, "
         "canonical_name VARCHAR, city VARCHAR, county VARCHAR, owner "
-        "VARCHAR, type VARCHAR, status VARCHAR, metadata JSON, "
+        "VARCHAR, type VARCHAR, status VARCHAR, paused_at TIMESTAMP, "
+        "paused_reason TEXT, metadata JSON, "
         "rss_consecutive_failures INTEGER, rss_transient_failures JSONB, "
         "requires_login BOOLEAN DEFAULT FALSE, auth_type VARCHAR(32), "
         "auth_secret_name VARCHAR(128), auth_config JSON, has_paywall "
