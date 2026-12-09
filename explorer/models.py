@@ -608,6 +608,10 @@ class PipelineRework(CrawlerModel):
     requested_at = models.DateTimeField(auto_now_add=True)
     done_at = models.DateTimeField(null=True)
     outcome = models.TextField(null=True)
+    #: How many times housekeeping has tried it. Written by the crawler,
+    #: read here: at `review.sent_back.MAX_TRIES` the crawler closes the row
+    #: as given up (`failed_max_attempts`).
+    attempts = models.IntegerField(null=True)
 
     class Meta(CrawlerModel.Meta):
         db_table = "pipeline_rework"

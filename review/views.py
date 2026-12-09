@@ -565,6 +565,49 @@ def _queue_as_it_was_left(request):
 
 
 @requires(WRITE)
+def sent_back(request):
+    """What has been sent back into the pipeline and where each story is now
+    (review/sent_back.py). A list to watch, not a queue: nothing here is
+    decided."""
+    from explorer import scope
+    from review import sent_back as rework_list
+
+    selected = scope.current(request)
+    if request.method == "POST":
+        row = rework_list.find(request.user, selected, request.POST.get("row", ""))
+        if row is None:
+            raise Http404("No such sent-back story")
+        verb = request.POST.get("verb", "")
+        reason = request.POST.get("reason", "")
+        try:
+            if verb == "retry":
+                rework_list.retry(request.user, row, reason)
+                messages.success(request, "Sent back again, with fresh tries.")
+            elif verb == "cancel":
+                rework_list.cancel(request.user, row, reason)
+                messages.success(request, "Cancelled.")
+            else:
+                raise rework_list.Refused("Nothing was asked.")
+        except rework_list.Refused as refused:
+            messages.error(request, str(refused))
+        return redirect("review:sent_back")
+    try:
+        listing = rework_list.listed(request.user, selected)
+        connected = True
+    except DatabaseError:
+        listing, connected = {"gave_up": [], "open": [], "done": []}, False
+    return render(
+        request,
+        "review/sent_back.html",
+        {
+            "crawler_connected": connected,
+            "max_tries": rework_list.MAX_TRIES,
+            **listing,
+        },
+    )
+
+
+@requires(WRITE)
 def nav_counts(request):
     """The review nav's "(nn)", as JSON: one count per queue for the bar's
     dataset and dates and this person's datasets (review/nav_counts.py).

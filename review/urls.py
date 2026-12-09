@@ -9,6 +9,7 @@ app_name = "review"
 urlpatterns = [
     path("queue/", views.queue, name="queue"),
     path("counts/", views.nav_counts, name="nav_counts"),
+    path("sent-back/", views.sent_back, name="sent_back"),
     path(
         "queue/sources/<str:source_id>/",
         views.paused_source,

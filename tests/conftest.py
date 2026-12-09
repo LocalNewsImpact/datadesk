@@ -232,7 +232,7 @@ _CRAWLER_TABLES = {
         "(id SERIAL PRIMARY KEY, record_type TEXT NOT NULL, record_id TEXT NOT NULL, "
         "stage TEXT NOT NULL, reason TEXT, requested_by TEXT NOT NULL, "
         "requested_at TIMESTAMPTZ NOT NULL DEFAULT now(), done_at TIMESTAMPTZ, "
-        "outcome TEXT)"
+        "outcome TEXT, attempts INTEGER)"
     ),
     "article_enrichment": (
         "(article_id TEXT PRIMARY KEY, profile_version INTEGER, skip_reason "
