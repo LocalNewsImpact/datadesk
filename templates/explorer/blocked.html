@@ -42,7 +42,20 @@
     Counted {{ computed_at|timesince }} ago
     ({{ computed_at|date:"j M Y, H:i" }} UTC), took
     {{ took_ms|floatformat:0 }}&thinsp;ms.
+    {% if narrowable %}For the dataset and dates chosen above: links by when
+    they were discovered, stories by publish date.{% endif %}
   </p>
+  {% if not narrowable %}
+  {% comment %}
+  A snapshot counted before the counts carried a dataset and a day cannot
+  be narrowed. The next daily count can; until then, say what is shown.
+  {% endcomment %}
+  <p class="notice">
+    This count was taken before it was broken down by dataset and date, so
+    it covers everything, whatever is chosen above. The next daily count
+    will follow the selection.
+  </p>
+  {% endif %}
 
   {% for group in groups %}
   {% comment %}

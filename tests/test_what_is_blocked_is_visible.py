@@ -29,14 +29,14 @@ def an_editor(db):
 
 def test_every_check_says_why_it_matters():
     """A count with no explanation is a number nobody can act on."""
-    for _group, label, why, sql in blockages.CHECKS:
+    for _group, label, why, sql in blockages.questions():
         assert label, "a check with no name"
         assert why.strip().endswith("."), f"{label}: the reason reads as a sentence"
         assert sql.strip().upper().startswith("SELECT"), label
 
 
 def test_the_groups_are_the_stages_a_record_dies_at():
-    groups = {group for group, _l, _w, _s in blockages.CHECKS}
+    groups = {group for group, _l, _w, _s in blockages.questions()}
     assert groups == {
         blockages.NEVER_FETCHED,
         blockages.FETCH_FAILED,
@@ -52,7 +52,7 @@ def test_a_paused_link_that_was_fetched_is_not_counted_as_never_fetched():
     fetched; 19,683 are paused on 403s and only 3,362 were. The rest have
     an article, most of them finished. Counting the totals read 26,918
     never-fetched where the true figure is 8,407."""
-    for group, label, _why, sql in blockages.CHECKS:
+    for group, label, _why, sql in blockages.questions():
         if group == blockages.NEVER_FETCHED and "Paused" in label:
             assert "NOT EXISTS" in sql, f"{label}: counts links that were fetched"
 
@@ -60,7 +60,7 @@ def test_a_paused_link_that_was_fetched_is_not_counted_as_never_fetched():
 def test_bookkeeping_is_not_counted_as_a_blockage():
     """20,209 links say paused while their article is enriched or
     labelled. One of the two rows is wrong, but nothing is stopped."""
-    inconsistent = [c for c in blockages.CHECKS if c[0] == blockages.INCONSISTENT]
+    inconsistent = [c for c in blockages.questions() if c[0] == blockages.INCONSISTENT]
     assert inconsistent, "the group exists"
     for _g, _label, why, _sql in inconsistent:
         assert "blocked" in why.lower()
@@ -70,7 +70,7 @@ def test_a_backlog_is_not_counted_as_a_failure():
     """85,708 articles are labelled and waiting on a suspended cron. That
     is the largest number on the page and it is not broken, so the total
     a reader is asked to act on must not include it."""
-    waiting = [c for c in blockages.CHECKS if c[0] == blockages.WAITING]
+    waiting = [c for c in blockages.questions() if c[0] == blockages.WAITING]
     assert waiting, "the waiting group exists"
     for _g, _label, why, _sql in waiting:
         assert "cron" in why or "waiting" in why or "queued" in why

@@ -881,6 +881,28 @@ def blocked(request):
     # renders the newest row.
     snapshot = BlockedInventory.objects.order_by("-computed_at").first()
     rows = snapshot.rows if snapshot else None
+
+    # The bar's dataset and dates (explorer/scope.py). The snapshot holds
+    # every count by dataset and day, so narrowing is adding up cells,
+    # not counting again.
+    from explorer import scope
+    from explorer.models import Dataset
+
+    selected = scope.current(request)
+    dataset_id = None
+    if selected.dataset:
+        dataset_id = (
+            Dataset.objects.filter(slug=selected.dataset)
+            .values_list("id", flat=True)
+            .first()
+        )
+    start, end = selected.bounds()
+    rows, narrowable = blockages.for_selection(
+        rows,
+        dataset=dataset_id,
+        since=start.date().isoformat() if start else None,
+        until=end.date().isoformat() if end else None,
+    )
     groups = blockages.grouped(rows) if rows is not None else []
     return render(
         request,
@@ -893,6 +915,9 @@ def blocked(request):
             "took_ms": snapshot.took_ms if snapshot else 0,
             "groups": groups or [],
             "blocked_total": blockages.blocked_total(rows) if rows else None,
+            # False for a snapshot counted before it carried datasets and
+            # days: the page then shows everything, and says so.
+            "narrowable": narrowable,
         },
     )
 

@@ -153,6 +153,24 @@ def stage_counts(dataset_ids=None):
     }
 
 
+def _telemetry_in(qs, dataset_ids):
+    """Telemetry rows for these datasets: by the row's own dataset, or,
+    where it has none, by its link's.
+
+    The crawler leaves `dataset_id` empty on most rows -- 990 of the 1,020
+    written in the week to 2026-12-09 -- but records the link on every
+    one. Filtering on the column alone hid nearly all recent extraction
+    the moment a dataset was picked.
+    """
+    ids = list(dataset_ids)
+    their_link = CandidateLink.objects.filter(
+        id=OuterRef("candidate_link_id"), dataset_id__in=ids
+    )
+    return qs.annotate(link_in_dataset=Exists(their_link)).filter(
+        Q(dataset_id__in=ids) | Q(dataset_id__isnull=True, link_in_dataset=True)
+    )
+
+
 def extraction_milestones(dataset_ids=None, limit=LIMIT):
     """The most recent extraction attempts, as domain and outcome.
 
@@ -162,7 +180,7 @@ def extraction_milestones(dataset_ids=None, limit=LIMIT):
     """
     qs = ExtractionTelemetry.objects.filter(created_at__gte=_window_start())
     if dataset_ids is not None:
-        qs = qs.filter(dataset_id__in=list(dataset_ids))
+        qs = _telemetry_in(qs, dataset_ids)
     return list(
         qs.order_by("-created_at").values(
             "host",
@@ -196,7 +214,7 @@ def recent_errors(dataset_ids=None, limit=LIMIT):
         .exclude(error_message="")
     )
     if dataset_ids is not None:
-        qs = qs.filter(dataset_id__in=list(dataset_ids))
+        qs = _telemetry_in(qs, dataset_ids)
     return list(
         qs.order_by("-created_at").values(
             "host",
@@ -295,7 +313,7 @@ def by_domain(dataset_ids=None, limit=LIMIT):
     """
     qs = ExtractionTelemetry.objects.filter(created_at__gte=_window_start())
     if dataset_ids is not None:
-        qs = qs.filter(dataset_id__in=list(dataset_ids))
+        qs = _telemetry_in(qs, dataset_ids)
     rows = (
         qs.values("host")
         .annotate(
