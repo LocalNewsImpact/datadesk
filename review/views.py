@@ -565,6 +565,27 @@ def _queue_as_it_was_left(request):
 
 
 @requires(WRITE)
+def sent_back(request):
+    """What has been sent back into the pipeline and where each story is now
+    (review/sent_back.py). A list to watch, not a queue: nothing here is
+    decided."""
+    from explorer import scope
+    from review import sent_back as rework_list
+
+    selected = scope.current(request)
+    try:
+        listing = rework_list.listed(request.user, selected)
+        connected = True
+    except DatabaseError:
+        listing, connected = {"open": [], "done": []}, False
+    return render(
+        request,
+        "review/sent_back.html",
+        {"crawler_connected": connected, **listing},
+    )
+
+
+@requires(WRITE)
 def nav_counts(request):
     """The review nav's "(nn)", as JSON: one count per queue for the bar's
     dataset and dates and this person's datasets (review/nav_counts.py).

@@ -212,6 +212,7 @@ PAGES = (
     "/review/bylines/",
     "/review/bylines/report/",
     "/review/paywalls/",
+    "/review/sent-back/",
     "/explorer/articles/",
     "/explorer/enrichment/",
     "/explorer/sources/",

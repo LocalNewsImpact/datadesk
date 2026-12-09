@@ -32,6 +32,7 @@ QUEUES = (
     "review:queue",
     "review:geography",
     "review:bylines",
+    "review:sent_back",
 )
 
 
@@ -129,12 +130,19 @@ def _bylines(user, selected, params):
     )
 
 
+def _sent_back(user, selected, params):
+    from review import sent_back
+
+    return sent_back.open_count(user, selected)
+
+
 COUNTERS = {
     "review:proposals": _proposals,
     "review:discovery": _discovery,
     "review:queue": _extraction,
     "review:geography": _geography,
     "review:bylines": _bylines,
+    "review:sent_back": _sent_back,
 }
 
 

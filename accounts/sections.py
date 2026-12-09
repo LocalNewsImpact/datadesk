@@ -157,6 +157,18 @@ SECTION_GROUPS = (
                     "or not a person, awaiting a decision."
                 ),
             },
+            {
+                # Last: not a judgement but what the judgements did. Every
+                # Fetch again, Restore or Reject sends a story back to a
+                # step, and this is the list of them and where each is now.
+                "url": "review:sent_back",
+                "counted": True,
+                "label": "Sent back",
+                "note": (
+                    "Stories a decision sent back into the pipeline, and "
+                    "whether each has run yet."
+                ),
+            },
         ),
     },
     {
