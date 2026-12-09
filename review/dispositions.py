@@ -570,6 +570,24 @@ def stage_of(article, enrichment=None, labels_updated_at=None):
     return EXTRACTION
 
 
+def stage_of_row(article):
+    """The stage of a queue row, from what the queue annotated on it.
+
+    ONE ANSWER FOR THE PAGE AND FOR THE DECISION (plan item L7, 2026-12-08).
+    The page asked `stage_of` with the row's enrichment fact and showed
+    "enrichment"; applying the decision asked it with nothing and recorded
+    "extraction". So a Restore of an enrichment hold rewound to `cleaned`
+    instead of `labeled`, and its answer was filed under a question the
+    crawler's enrichment hold never reads (src/enrichment/hold.py reads
+    only its own stage) -- the hold was raised again and asked again.
+    """
+    return stage_of(
+        article,
+        enrichment=getattr(article, "enr_present", None),
+        labels_updated_at=getattr(article, "labels_updated_at", None),
+    )
+
+
 def has_body_to_rewind_to(article) -> bool:
     """Is there anything for the pipeline to reprocess?
 
@@ -1007,7 +1025,7 @@ def _apply_extraction(article, verb, value, user):
     the shape the kernel needs, not a second implementation of the
     disposition.
     """
-    stage = stage_of(article)
+    stage = stage_of_row(article)
     entry = record(
         article,
         decision=verb.name,
@@ -1093,6 +1111,6 @@ EXTRACTION_QUEUE = kernel.register(
         ),
         apply=_apply_extraction,
         # Which of the three a PARTICULAR row can carry out.
-        verbs_for=lambda article: verbs_for(article, stage_of(article)),
+        verbs_for=lambda article: verbs_for(article, stage_of_row(article)),
     )
 )
