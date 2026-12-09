@@ -653,11 +653,7 @@ def queue(request):
         extraction_queue = kernel.get("extraction")
 
         for article in page:
-            stage = dispositions.stage_of(
-                article,
-                enrichment=getattr(article, "enr_present", None),
-                labels_updated_at=getattr(article, "labels_updated_at", None),
-            )
+            stage = dispositions.stage_of_row(article)
             article.stage = stage
             article.verbs = dispositions.verbs_for(article, stage)
             article.rewind_to = dispositions.rewind_target(stage) or ""
@@ -781,7 +777,7 @@ def _submit_queue_decisions(request):
         decisions,
         subjects,
         request.user,
-        stage_of=dispositions.stage_of,
+        stage_of=dispositions.stage_of_row,
         claim_of=lambda article: getattr(article, "status", ""),
     )
     request.session["queue_receipt"] = receipt
