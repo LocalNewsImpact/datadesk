@@ -9,7 +9,10 @@ audit entry records actor, targets, and reason. Reverts apply the
 history is never edited.
 """
 
+import json
+
 import ftfy
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import router, transaction
 
 from audit.models import AuditLogEntry
@@ -59,6 +62,15 @@ WRITABLE_SOURCE_FIELDS = tuple(
     "auth_secret_name",
 )
 
+#: A source's operational state. The console is the crawler's control plane
+#: (decided 2026-12-09): a person pauses a publisher, or resumes one the
+#: crawler paused because the site refused it, and nothing else does that
+#: but hand-written SQL. Kept apart from `WRITABLE_SOURCE_FIELDS`, which is
+#: editorial metadata: these are written only by `review.paused_sources`,
+#: never by the source form, and never by a spreadsheet
+#: (`review.imports._NOT_IMPORTABLE`).
+SOURCE_STATE_FIELDS = ("status", "paused_at", "paused_reason")
+
 WRITABLE = {
     # enrichment_attempts: set to 0 by a rewind (dispositions, reconcile), never
     # to anything else -- see the grant's note in create_crawler_write_role.sql.
@@ -101,7 +113,7 @@ WRITABLE = {
     # The host is not here. It is the record's identity -- changing it
     # makes a different publisher -- so it is written when a record is
     # created and never edited afterwards.
-    Source: WRITABLE_SOURCE_FIELDS,
+    Source: WRITABLE_SOURCE_FIELDS + SOURCE_STATE_FIELDS,
     Dataset: (
         "name",
         "description",
@@ -191,6 +203,17 @@ def _write(obj, field, value):
     setattr(obj, column, blob)
 
 
+def _as_json(values):
+    """`values` as the audit log can store them.
+
+    A date has no JSON form, so a change that writes one -- a source's
+    `paused_at` -- failed the audit entry and with it the whole write. Kept as
+    ISO-8601 text, which is also what a revert writes back: a date field
+    parses it.
+    """
+    return json.loads(json.dumps(values, cls=DjangoJSONEncoder))
+
+
 def audited_update(actor, instances, changes, action, reason="", events=True):
     """Apply `changes` to each instance and record one audit entry.
 
@@ -238,8 +261,8 @@ def audited_update(actor, instances, changes, action, reason="", events=True):
             action=action,
             target_table=model._meta.db_table,
             target_ids=list(before),
-            before=before,
-            after=dict(changes),
+            before=_as_json(before),
+            after=_as_json(dict(changes)),
             reason=reason,
         )
     if events and model is Source:

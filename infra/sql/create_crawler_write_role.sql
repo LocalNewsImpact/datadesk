@@ -94,9 +94,16 @@ GRANT UPDATE (skip_reason, geo_skip_reason, scope, scope_confidence)
 -- credential was stored. The name is derived from the host and never
 -- typed; the secret itself is in Secret Manager, in the crawler's
 -- project, and nothing in this database holds a password.
+--
+-- `status`, `paused_at` and `paused_reason`: the console is the crawler's
+-- control plane (decided 2026-12-09). The crawler pauses a source a site
+-- refuses (crawler #790) and only a person can say the refusal is over, so
+-- without these the pause was a dead end that only hand-written SQL could
+-- lift. Written by `review.paused_sources` with an audit entry and a reason;
+-- never by an import.
 GRANT UPDATE (canonical_name, city, county, owner, type, metadata,
               has_paywall, subscription_cost, subscription_period, login_url,
-              auth_secret_name)
+              auth_secret_name, status, paused_at, paused_reason)
   ON sources TO datadesk_rw;
 
 -- The discovery review queue's one verb that writes

@@ -128,5 +128,34 @@ all and for anybody who opens it in a tab.
     {% endif %}
     <button type="submit">{% if source %}Save{% else %}Create{% endif %}</button>
   </form>
+
+  {% comment %}
+  Whether the crawler works this publisher. Its own form, posted to the
+  control-plane view, because pausing is not an edit to the record: it is
+  an instruction to the crawler, with its own audit action and a required
+  reason. Not offered for a retired source -- retirement is the registry's.
+  {% endcomment %}
+  {% if source and source.status != "retired" %}
+  <section id="crawler-state" class="crawler-state">
+    <h2>Crawler</h2>
+    {% if source.status == "paused" %}
+    <p>
+      <strong>Paused</strong>{% if source.paused_at %} since {{ source.paused_at|date:"M j, Y" }}{% endif %}{% if source.paused_reason %}: {{ source.paused_reason }}{% endif %}.
+      Nothing of it is fetched, and nothing of it expires.
+    </p>
+    {% else %}
+    <p><strong>Active.</strong> Pausing holds every record of it until somebody resumes it.</p>
+    {% endif %}
+    <form method="post" action="{% url 'review:paused_source' source.id %}" class="inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="return_to" value="source">
+      <input type="hidden" name="verb" value="{% if source.status == 'paused' %}resume{% else %}pause{% endif %}">
+      <input type="text" name="reason" required
+             placeholder="{% if source.status == 'paused' %}Why the refusal is over{% else %}Why it should be held{% endif %}"
+             aria-label="Reason">
+      <button type="submit">{% if source.status == "paused" %}Resume{% else %}Pause{% endif %}</button>
+    </form>
+  </section>
+  {% endif %}
 </section>
 {% endblock %}

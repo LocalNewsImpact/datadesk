@@ -1,0 +1,51 @@
+{% comment %}
+Publishers the crawler paused because the site refused it (a challenge
+page, an HTTP 403), and any a person paused. Nothing of a paused source is
+fetched and nothing of it expires, so each one is a question only a person
+can answer: is the refusal over? See review/paused_sources.py.
+{% endcomment %}
+{% if paused_sources %}
+<section id="paused-sources" class="paused-sources">
+  <h2>Paused publishers</h2>
+  <p class="hint">
+    Held because the site refused the crawler, or because somebody paused
+    it. Nothing of a paused publisher is fetched, and nothing of it expires.
+    Check the site in a browser before resuming.
+  </p>
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Publisher</th>
+        <th>Paused since</th>
+        <th>Why</th>
+        <th class="num" title="Open rework rows on its links: work somebody already asked for">Owed</th>
+        <th class="num" title="Links at article or discovered that wait for the pause to end">Waiting links</th>
+        <th>Resume</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for source in paused_sources %}
+      <tr>
+        <td>
+          <a href="{% url 'datasets:source_edit' source.id %}">{{ source.canonical_name|default:source.host }}</a>
+          <div class="muted">{{ source.host }}</div>
+        </td>
+        <td>{% if source.paused_at %}{{ source.paused_at|date:"M j, Y" }}{% else %}<span class="muted">not recorded</span>{% endif %}</td>
+        <td>{{ source.paused_reason|default:"—" }}</td>
+        <td class="num">{{ source.held_rows }}</td>
+        <td class="num">{{ source.waiting_links }}</td>
+        <td>
+          <form method="post" action="{% url 'review:paused_source' source.id %}" class="inline-form">
+            {% csrf_token %}
+            <input type="hidden" name="verb" value="resume">
+            <input type="text" name="reason" required placeholder="Why the refusal is over"
+                   aria-label="Why the refusal is over for {{ source.canonical_name|default:source.host }}">
+            <button type="submit">Resume</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}

@@ -2064,7 +2064,11 @@ def test_one_list_of_fields_and_not_five():
     # a credential was stored, and it is never typed: it is derived from
     # the host after Secret Manager has accepted the write.
     assert set(WRITABLE[Source]) == declared | set(PAYWALL_FIELDS) | {
-        "auth_secret_name"
+        "auth_secret_name",
+        # Operational state, written only by review.paused_sources.
+        "status",
+        "paused_at",
+        "paused_reason",
     }
     # The extractor's own parameters stay out.
     assert "auth_config" not in WRITABLE[Source]

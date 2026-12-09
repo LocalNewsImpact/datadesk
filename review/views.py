@@ -623,9 +623,15 @@ def queue(request):
         # script counted the dock rather than the rows, the stale dock
         # disabled Submit.
         "queue_verbs": _kernel.get("extraction").verbs,
+        "paused_sources": [],
     }
 
     if vocabulary is not None:
+        # Publishers the crawler paused because they refused it, above the
+        # articles: until somebody resumes one, everything of it waits.
+        from review import paused_sources
+
+        context["paused_sources"] = list(paused_sources.paused(request.user))
         try:
             page_number = int(request.GET.get("page", "1"))
         except ValueError:
@@ -713,6 +719,39 @@ def queue(request):
         else "review/queue.html"
     )
     return render(request, template, context)
+
+
+@require_POST
+@requires(WRITE)
+def paused_source(request, source_id):
+    """Resume a paused publisher, or pause one, with a reason.
+
+    The console is the crawler's control plane (review/paused_sources.py).
+    Answered back on the queue it was asked from; a source this person may
+    not act on is a 404, as on the source edit page.
+    """
+    from review import paused_sources
+
+    source = paused_sources.reachable(request.user, source_id)
+    if source is None:
+        raise Http404("No such source")
+    name = source.canonical_name or source.host
+    verb = request.POST.get("verb", "")
+    try:
+        if verb == paused_sources.RESUME:
+            paused_sources.resume(request.user, source, request.POST.get("reason"))
+            messages.success(request, f"{name} resumed.")
+        elif verb == paused_sources.PAUSE:
+            paused_sources.pause(request.user, source, request.POST.get("reason"))
+            messages.success(request, f"{name} paused.")
+        else:
+            raise paused_sources.Refused("Nothing was asked.")
+    except paused_sources.Refused as refused:
+        messages.error(request, str(refused))
+    if request.POST.get("return_to") == "source":
+        edit = reverse("datasets:source_edit", args=[source.id])
+        return redirect(f"{edit}#crawler-state")
+    return redirect(f"{reverse('review:queue')}#paused-sources")
 
 
 def _submit_queue_decisions(request):
