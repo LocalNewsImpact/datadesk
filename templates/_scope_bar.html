@@ -1,0 +1,42 @@
+{% comment %}
+One dataset and one date range for every page, kept for this person
+(explorer/scope.py). Posted to /scope/ and answered back on the page it was
+set from, without the page's own filters in the way.
+{% endcomment %}
+<form method="post" action="{% url 'set_scope' %}" class="scope-bar" id="scope-bar">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.path }}">
+  <label>Dataset
+    <select name="dataset" onchange="this.form.submit()">
+      <option value="">All my datasets</option>
+      {% for slug, label in scope_datasets %}
+      <option value="{{ slug }}" {% if scope.dataset == slug %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Dates
+    <select name="days" class="js-scope-window" onchange="if (this.value !== 'custom') this.form.submit()">
+      {% for value, label in scope_windows %}
+      <option value="{{ value }}" {% if scope.days == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <span class="js-scope-custom" {% if scope.days != "custom" %}hidden{% endif %}>
+    <label>From <input type="date" name="since" value="{{ scope.since }}"></label>
+    <label>to <input type="date" name="until" value="{{ scope.until }}"></label>
+    <button type="submit">Apply</button>
+  </span>
+  {% if scope_dates_apply is False %}<span class="quiet">Dates don't apply on this page.</span>{% endif %}
+  <noscript><button type="submit">Apply</button></noscript>
+</form>
+<script>
+  (function () {
+    var bar = document.getElementById("scope-bar");
+    if (!bar) return;
+    var win = bar.querySelector(".js-scope-window");
+    var custom = bar.querySelector(".js-scope-custom");
+    win.addEventListener("change", function () {
+      custom.hidden = win.value !== "custom";
+    });
+  })();
+</script>

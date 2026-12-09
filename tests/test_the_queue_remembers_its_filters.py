@@ -57,37 +57,41 @@ def corpus(crawler_schema):
 
 
 def test_choosing_filters_records_them(client, reviewer, corpus):
+    """The queue keeps its own filters; the dataset and dates are the bar's,
+    kept for every page (explorer/scope.py)."""
+    from explorer import scope
+
     client.get(URL, {"dataset": "mo", "days": "90", "case": "paywall_stub"})
-    assert client.session[QUEUE_FILTERS] == {
-        "dataset": "mo",
-        "days": "90",
-        "case": "paywall_stub",
-    }
+    assert client.session[QUEUE_FILTERS] == {"case": "paywall_stub"}
+    assert client.session[scope.SESSION_KEY]["dataset"] == "mo"
+    assert client.session[scope.SESSION_KEY]["days"] == "90"
 
 
 def test_coming_back_returns_to_them(client, reviewer, corpus):
-    client.get(URL, {"dataset": "mo", "days": "90"})
+    from explorer import scope
+
+    client.get(URL, {"dataset": "mo", "days": "90", "case": "paywall_stub"})
     response = client.get(URL)
     assert response.status_code == 302
-    assert "dataset=mo" in response["Location"]
-    assert "days=90" in response["Location"]
+    assert "case=paywall_stub" in response["Location"]
+    assert client.session[scope.SESSION_KEY]["dataset"] == "mo"
 
 
 def test_the_page_is_not_a_redirect_loop(client, reviewer, corpus):
     """The restored URL carries the filters, so it renders."""
-    client.get(URL, {"dataset": "mo"})
+    client.get(URL, {"case": "paywall_stub"})
     assert client.get(URL, follow=True).status_code == 200
 
 
 def test_the_page_number_is_not_remembered(client, reviewer, corpus):
     """Page seven of a queue that has been worked since is not where
     anybody was."""
-    client.get(URL, {"dataset": "mo", "page": "7"})
+    client.get(URL, {"case": "paywall_stub", "page": "7"})
     assert "page" not in client.session[QUEUE_FILTERS]
 
 
 def test_clearing_the_filters_clears_the_memory(client, reviewer, corpus):
-    client.get(URL, {"dataset": "mo", "days": "90"})
+    client.get(URL, {"case": "paywall_stub"})
     client.get(URL, HTTP_HX_REQUEST="true")
     assert QUEUE_FILTERS not in client.session
     assert client.get(URL).status_code == 200
@@ -98,6 +102,6 @@ def test_nothing_remembered_renders_the_queue(client, reviewer, corpus):
 
 
 def test_a_new_choice_replaces_the_old_one(client, reviewer, corpus):
-    client.get(URL, {"dataset": "mo", "days": "90"})
-    client.get(URL, {"days": "365"})
-    assert client.session[QUEUE_FILTERS] == {"days": "365"}
+    client.get(URL, {"case": "paywall_stub", "band": "short"})
+    client.get(URL, {"band": "empty"})
+    assert client.session[QUEUE_FILTERS] == {"band": "empty"}

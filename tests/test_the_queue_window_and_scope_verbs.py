@@ -162,8 +162,10 @@ def test_an_empty_window_says_it_is_the_window(client, reviewer, two_articles):
         created_at=timezone.now() - timedelta(days=400),
     )
     client.force_login(reviewer)
-    body = client.get(reverse("review:queue")).content.decode()
-    assert "the last 30 days" in body
+    # The window is the bar's (explorer/scope.py); tests start on
+    # "Everything", so this one picks the default the page opens on.
+    body = client.get(reverse("review:queue"), {"days": "30"}).content.decode()
+    assert "last 30 days" in body
     assert "Look at everything" in body
 
 

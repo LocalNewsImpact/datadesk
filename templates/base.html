@@ -121,6 +121,7 @@
         </nav>
         {% endif %}
       </header>
+      {% if show_scope_bar %}{% include "_scope_bar.html" %}{% endif %}
       <main>
         {% if messages %}
         <ul class="messages">

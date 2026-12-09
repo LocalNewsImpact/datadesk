@@ -31,7 +31,6 @@ from explorer.models import (
     ArticleOrganization,
     ArticlePerson,
     ArticlePlace,
-    Dataset,
     DatasetSource,
 )
 from explorer.scoping import narrow, scopes_for
@@ -63,7 +62,6 @@ def _filter_vocab(user=None):
 
     def fetch():
         return {
-            "datasets": list(Dataset.objects.order_by("label").values("slug", "label")),
             "statuses": sorted(
                 Article.objects.values_list("status", flat=True).distinct()
             ),
@@ -81,11 +79,8 @@ def _filter_vocab(user=None):
         absent_or_raise(exc, "explorer.views.article_vocab")
         return None
 
-    if user is not None:
-        scopes = scopes_for(user, READ)
-        if scopes is not ALL_SCOPES:
-            vocab = dict(vocab)
-            vocab["datasets"] = [d for d in vocab["datasets"] if d["slug"] in scopes]
+    # No dataset list here: the dataset is chosen in the bar every page
+    # shares (explorer/scope.py), from the datasets this person may read.
     return vocab
 
 
@@ -266,6 +261,14 @@ def _filtered_articles(params, user, annotated=True):
         qs = qs.filter(publish_date__gte=start)
     if end:
         qs = qs.filter(publish_date__lt=end)
+    # The bar's window (explorer/scope.py), when the page passes it: the
+    # publish date, or when the story was captured where it has none. A
+    # saved export definition carries `from`/`to` instead and is read as
+    # it was written.
+    if params.get("days"):
+        from review.queue import _within_the_window
+
+        qs = _within_the_window(qs, params)
     if conf_min := params.get("conf_min"):
         qs = qs.filter(primary_label_confidence__gte=conf_min)
     if conf_max := params.get("conf_max"):
@@ -324,6 +327,10 @@ def publisher_facet(params, user, chosen):
 
 @requires(READ)
 def articles(request):
+    from explorer import scope
+
+    # The page's own filters, with the bar's dataset and dates over them.
+    scoped = scope.params(request)
     vocab = _filter_vocab(request.user)
     params = request.GET.copy()
     params.pop("page", None)
@@ -342,7 +349,7 @@ def articles(request):
     }
     if vocab is not None:
         chosen = _many(request.GET, "source")
-        context["publisher_states"] = publisher_facet(request.GET, request.user, chosen)
+        context["publisher_states"] = publisher_facet(scoped, request.user, chosen)
         # Named on the summary, so a folded facet still says it is narrowing
         # the grid. A filter you cannot see is one you forget you set.
         context["chosen_publishers"] = len(chosen)
@@ -351,14 +358,12 @@ def articles(request):
         except ValueError:
             page_number = 1
         paginator = GridPaginator(
-            _filtered_articles(request.GET, request.user),
+            _filtered_articles(scoped, request.user),
             PAGE_SIZE,
             # Same filters, no display annotations. Building the queryset
             # twice costs nothing -- neither touches the database until
             # it is evaluated.
-            count_queryset=_filtered_articles(
-                request.GET, request.user, annotated=False
-            ),
+            count_queryset=_filtered_articles(scoped, request.user, annotated=False),
         )
         context["page"] = paginator.get_page(page_number)
 
@@ -609,7 +614,6 @@ def _enrichment_vocab(user=None):
             )
 
         return {
-            "datasets": list(Dataset.objects.order_by("label").values("slug", "label")),
             "scopes": distinct("scope"),
             "skip_reasons": distinct("skip_reason"),
             "geo_skip_reasons": distinct("geo_skip_reason"),
@@ -625,11 +629,8 @@ def _enrichment_vocab(user=None):
         return None
 
     # Cached corpus-wide; only the dataset list differs per reader.
-    if user is not None:
-        scopes = scopes_for(user, READ)
-        if scopes is not ALL_SCOPES:
-            vocab = dict(vocab)
-            vocab["datasets"] = [d for d in vocab["datasets"] if d["slug"] in scopes]
+    # No dataset list here: the dataset is chosen in the bar every page
+    # shares (explorer/scope.py), from the datasets this person may read.
     return vocab
 
 
@@ -652,6 +653,13 @@ def _filtered_enrichment(params, user):
             "source_id"
         )
         qs = qs.filter(article__candidate_link__source_id__in=member_sources)
+    # The bar's window (explorer/scope.py), on the enriched story's publish
+    # date or its capture date where it has none. This page had no dates.
+    if params.get("days"):
+        from review.queue import _within_the_window
+
+        dated = _within_the_window(Article.objects.all(), params)
+        qs = qs.filter(article_id__in=dated.values("id"))
     if scope := params.get("scope"):
         qs = qs.filter(scope=scope)
     if fips := params.get("fips"):
@@ -675,6 +683,9 @@ def _filtered_enrichment(params, user):
 
 @requires(READ)
 def enrichment(request):
+    from explorer import scope as selection
+
+    scoped = selection.params(request)
     vocab = _enrichment_vocab(request.user)
     params = request.GET.copy()
     params.pop("page", None)
@@ -688,9 +699,7 @@ def enrichment(request):
             page_number = int(request.GET.get("page", "1"))
         except ValueError:
             page_number = 1
-        paginator = Paginator(
-            _filtered_enrichment(request.GET, request.user), PAGE_SIZE
-        )
+        paginator = Paginator(_filtered_enrichment(scoped, request.user), PAGE_SIZE)
         context["page"] = paginator.get_page(page_number)
 
     template = (
@@ -818,7 +827,10 @@ def sources(request):
     # already refuses a dataset in the query string that the reader has no
     # grant on, which is why this only has to check that the slug exists.
     choices = datasets_for(request.user, READ)
-    dataset = (request.GET.get("dataset") or "").strip()
+    from explorer import scope
+
+    # The bar's dataset (explorer/scope.py). Sources have no date.
+    dataset = scope.current(request).dataset
     if dataset and choices.filter(slug=dataset).exists():
         qs = qs.filter(
             id__in=DatasetSource.objects.filter(dataset__slug=dataset).values_list(
@@ -832,6 +844,7 @@ def sources(request):
         request,
         "explorer/sources.html",
         {
+            "scope_dates_apply": False,
             "sources": shown,
             "q": query,
             "dataset": dataset,
@@ -936,12 +949,17 @@ def processing(request):
     # picks one is told, instead of being shown a page that looks like the
     # dataset has nothing in it. Not re-checked here -- two guards that can
     # disagree are worse than one.
-    chosen = (request.GET.get("dataset") or "").strip()
+    from explorer import scope
+
+    # The bar's dataset (explorer/scope.py). The window here is the live
+    # last six hours, so the bar's dates do not apply.
+    chosen = scope.current(request).dataset
 
     selected = [d for d in available if d.slug == chosen] if chosen else available
     dataset_ids = [d.id for d in selected]
 
     context = {
+        "scope_dates_apply": False,
         "datasets": available,
         "dataset": chosen,
         # One dataset is not a choice. The filter appears only where it

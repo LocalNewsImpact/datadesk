@@ -61,20 +61,12 @@ TEXT_FIELDS = ("author", "title", "text")
 # lengths and reasons on one screen.
 QUEUE_PAGE_SIZE = 50
 
-#: The extraction queue's filters, kept between visits. Everything the
-#: queue reads from the query string except `page`: coming back to page
-#: seven of a queue that has been worked since is not where anybody was.
+#: The extraction queue's own filters, kept between visits. Everything the
+#: queue reads from the query string except `page` -- coming back to page
+#: seven of a queue that has been worked since is not where anybody was --
+#: and except the dataset and dates, which every page shares and the bar
+#: keeps (explorer/scope.py).
 QUEUE_FILTER_KEYS = (
-    "days",
-    # The bounds of a custom range. Without them `days=custom` is
-    # remembered on its own, and `_between_two_dates` reads a range with
-    # no bounds as the whole corpus -- so returning to the queue silently
-    # dropped the date filter. That was survivable while the flagged set
-    # was small; it is 60,408 rows now that the machine exclusions have
-    # cases, and the page stops answering.
-    "since",
-    "until",
-    "dataset",
     "case",
     "band",
     "skip",
@@ -584,7 +576,11 @@ def queue(request):
     if restored is not None:
         return restored
 
-    vocabulary = review_queue.vocab(request.user, request.GET)
+    from explorer import scope
+
+    # The page's own filters, with the bar's dataset and dates over them.
+    scoped = scope.params(request)
+    vocabulary = review_queue.vocab(request.user, scoped)
     params = request.GET.copy()
     params.pop("page", None)
     # Facet links replace their own dimension rather than appending a
@@ -606,8 +602,6 @@ def queue(request):
         "state": params.get("state", ""),
         # The window, and what it is when nobody has chosen. A default
         # that narrows the page has to be on the page.
-        "day_windows": review_queue.DAY_WINDOWS,
-        "default_days": str(review_queue.DEFAULT_DAYS),
         "sorts": [(key, label) for key, label, _fields in review_queue.SORTS],
         "sort": review_queue.sort_of(params),
         "bands": [],
@@ -638,7 +632,7 @@ def queue(request):
             page_number = 1
         with review_queue.hash_joins_for_the_queue():
             paginator = Paginator(
-                review_queue.queued(request.GET, request.user), QUEUE_PAGE_SIZE
+                review_queue.queued(scoped, request.user), QUEUE_PAGE_SIZE
             )
             page = paginator.get_page(page_number)
             # Pulled inside the pin: the paginator's count and the page
@@ -688,7 +682,7 @@ def queue(request):
             # One pass where the two populations coincide, which is the
             # unfiltered queue. See review_queue.facets.
             context["bands"], context["cases"] = review_queue.facets(
-                request.GET, request.user
+                scoped, request.user
             )
 
     # The shared header's shapes. `cases` keeps its own name because the
@@ -882,7 +876,10 @@ def proposals(request):
     # the queue complete and what makes it long: 894 Vermont publishers
     # with no owner recorded would otherwise sit on top of the twelve
     # Missouri questions somebody came here to answer.
-    dataset = request.GET.get("dataset") or ""
+    from explorer import scope
+
+    # The bar's dataset (explorer/scope.py). Proposals have no date.
+    dataset = scope.current(request).dataset
     # A proposal is reviewed by whoever may write the dataset it belongs
     # to. Without this every reviewer sees every dataset's queue, and the
     # first person through decides other people's records.
@@ -995,6 +992,7 @@ def proposals(request):
                 for slug, label, n in by_dataset
             ],
             "params": request.GET,
+            "scope_dates_apply": False,
             # Every directory with something pending in it, biggest
             # first, and what "" means said in words: a proposal on a
             # record in no dataset is still somebody's to answer.
@@ -1659,13 +1657,15 @@ def byline_queue(request):
     and a re-extraction that writes the raw form again is corrected the same
     way, without anybody reviewing it twice.
     """
+    from explorer import scope
     from explorer.scoping import datasets_for
     from review import bylines
 
+    # The bar's dataset (explorer/scope.py). A byline ruling is per
+    # dataset, so "All my datasets" asks for one rather than quietly
+    # answering for the first (decided 2026-12-09).
     choices = list(datasets_for(request.user, WRITE))
-    chosen = request.GET.get("dataset", "")
-    if not chosen and choices:
-        chosen = choices[0].slug
+    chosen = scope.current(request).dataset
     dataset = next((d for d in choices if d.slug == chosen), None)
 
     if request.method == "POST":
@@ -1725,7 +1725,10 @@ def byline_queue(request):
             "signals": signals,
             "signal": signal,
             "datasets": choices,
-            "dataset": chosen,
+            # Only a dataset this person may work: one they can read but
+            # not write reads as "choose a dataset", not as an empty page.
+            "dataset": dataset.slug if dataset is not None else "",
+            "scope_dates_apply": False,
             "decided": decided,
             "decision_labels": bylines.DECISION_LABELS,
             # The extraction queue's own dispositions, not a second list beside
@@ -1800,13 +1803,15 @@ def byline_report(request):
     how many distinct bylines each carries. Both read the decisions, so both
     say what the review has established rather than what a parser produced.
     """
+    from explorer import scope
     from explorer.scoping import datasets_for
     from review import bylines
 
+    # The bar's dataset (explorer/scope.py). A byline ruling is per
+    # dataset, so "All my datasets" asks for one rather than quietly
+    # answering for the first (decided 2026-12-09).
     choices = list(datasets_for(request.user, WRITE))
-    chosen = request.GET.get("dataset", "")
-    if not chosen and choices:
-        chosen = choices[0].slug
+    chosen = scope.current(request).dataset
     dataset = next((d for d in choices if d.slug == chosen), None)
     which = "hosts" if request.GET.get("report") == "hosts" else "bylines"
 
@@ -1866,7 +1871,10 @@ def byline_report(request):
             "total": len(rows),
             "which": which,
             "datasets": choices,
-            "dataset": chosen,
+            # Only a dataset this person may work: one they can read but
+            # not write reads as "choose a dataset", not as an empty page.
+            "dataset": dataset.slug if dataset is not None else "",
+            "scope_dates_apply": False,
         },
     )
 
@@ -1986,7 +1994,10 @@ def paywalls(request):
     # what the page acts on -- and `requires` has already refused a
     # dataset in the query string they have no grant for.
     choices = datasets_for(request.user, WRITE)
-    chosen = (request.GET.get("dataset") or "").strip()
+    from explorer import scope
+
+    # The bar's dataset (explorer/scope.py). Paywalls have no date.
+    chosen = scope.current(request).dataset
     # What somebody has already ruled out, so the page does not ask again.
     # A record that says it is paywalled is on the page whatever was
     # ruled here: the record is the stronger statement, and ticking the
@@ -2138,6 +2149,7 @@ def paywalls(request):
         request,
         "review/paywalls.html",
         {
+            "scope_dates_apply": False,
             "rows": rows,
             "total_lost": sum(r["lost"] for r in rows),
             "datasets": choices,
@@ -2168,24 +2180,6 @@ DISCOVERY_COHORT = (
 )
 
 
-def _discovery_datasets():
-    """The datasets that have verifications, for the Dataset filter.
-
-    From `datasets` rather than distinct values on the links: a dataset
-    with nothing left to review should still be offerable, or a reviewer
-    cannot ask why it is empty.
-    """
-    from explorer.models import Dataset
-
-    try:
-        return [
-            {"slug": d.id, "label": d.label or d.slug or d.id}
-            for d in Dataset.objects.all().order_by("label")
-        ]
-    except DatabaseError:
-        return []
-
-
 def _subject_of(verification):
     """What a decision about this row is keyed on."""
     return str(verification.candidate_link_id or verification.id)
@@ -2210,11 +2204,18 @@ def _decided_candidate_links(rows):
     )
 
 
-def _discovery_rows(stratum, start, end, dataset=""):
-    """One stratum's rows, drawn and annotated with how they were drawn."""
+def _discovery_rows(stratum, start, end, dataset="", user=None):
+    """One stratum's rows, drawn and annotated with how they were drawn.
+
+    `dataset` is the dataset's id (links carry the id). Narrowed to the
+    publishers `user` may write on, as every other queue is: a scoped
+    reviewer used to see, and be offered decisions on, every dataset's
+    links.
+    """
     from django.db.models import Exists, OuterRef
 
     from explorer.models import Article, UrlVerification
+    from explorer.scoping import narrow
     from review import discovery
 
     base = (
@@ -2234,6 +2235,8 @@ def _discovery_rows(stratum, start, end, dataset=""):
     base = discovery.in_cohort(base, start, end)
     if dataset:
         base = base.filter(candidate_link__dataset_id=dataset)
+    if user is not None:
+        base = narrow(base, user, WRITE, source_path="candidate_link__source_id")
     population = base.count()
     rows = list(discovery.drawn(base, stratum))
     probability = discovery.inclusion_probability(stratum, population)
@@ -2257,7 +2260,21 @@ def discovery_queue(request):
     if request.method == "POST":
         return _submit_discovery_decisions(request)
 
-    start, end = discovery.window_for(request.GET)
+    from explorer import scope
+    from explorer.models import Dataset
+
+    # The bar's dates, on when each link was found: an unfetched link has
+    # no publish date. Its dataset by id, which is what links carry.
+    selected = scope.current(request)
+    start, end = discovery.window_for(scope.params(request))
+    dataset = ""
+    if selected.dataset:
+        dataset = (
+            Dataset.objects.filter(slug=selected.dataset)
+            .values_list("id", flat=True)
+            .first()
+            or ""
+        )
     chosen = request.GET.get("stratum", discovery.DOUBTFUL)
     if chosen not in discovery.STRATUM_LABELS:
         chosen = discovery.DOUBTFUL
@@ -2272,7 +2289,6 @@ def discovery_queue(request):
     # link that could only be on or off; this is the same control the
     # other two queues now carry, named by the verb's own past tense.
     wanted = request.GET.get("decision", "")
-    dataset = request.GET.get("dataset", "")
 
     strata, rows, population, probability = [], [], 0, 1.0
     # The chosen stratum's own progress. "Showing 50 of 746" set a
@@ -2283,7 +2299,7 @@ def discovery_queue(request):
     try:
         drawn = {}
         for key, _label, _description in discovery.STRATA:
-            drawn[key] = _discovery_rows(key, start, end, dataset)
+            drawn[key] = _discovery_rows(key, start, end, dataset, request.user)
 
         # Every stratum's rows, resolved against the decisions in one
         # query. The counts on the chips used to be `len(drawn)`, taken
@@ -2378,9 +2394,6 @@ def discovery_queue(request):
                 for stratum in strata
             ],
             "facet_label": "Which rows",
-            "day_windows": review_queue.DAY_WINDOWS,
-            "default_days": "custom",
-            "datasets": _discovery_datasets(),
             "decisions": queue_def.verbs,
             "stratum": chosen,
             "stratum_label": discovery.STRATUM_LABELS.get(chosen, ""),
@@ -3743,18 +3756,20 @@ def geography_queue(request):
     headline and a subscription prompt were captured, so the link is the
     only way to read it and the reviewer has to open it.
     """
-    from explorer.models import Dataset, Source
+    from explorer.models import Source
     from review import discovery, geography
-    from review import queue as review_queue
 
     if request.method == "POST":
         return _submit_geography_decisions(request)
 
-    start, end = discovery.window_for(request.GET)
+    from explorer import scope
+
+    # The bar's dataset and dates (explorer/scope.py).
+    start, end = discovery.window_for(scope.params(request))
     params = request.GET.copy()
     params.pop("page", None)
 
-    dataset = request.GET.get("dataset", "")
+    dataset = scope.current(request).dataset
     county = request.GET.get("county", "")
     newsroom = request.GET.get("newsroom", "")
     wanted = request.GET.get("decision", "")
@@ -3814,6 +3829,12 @@ def geography_queue(request):
             county=county or None,
             newsroom=newsroom or None,
         ).select_related("candidate_link", "candidate_link__source", "enrichment")
+        # Only the publishers this reviewer may write on, as every other
+        # queue narrows. This one did not, so a scoped reviewer was shown,
+        # and offered decisions on, every dataset's stories.
+        from explorer.scoping import narrow
+
+        candidates = narrow(candidates, request.user, WRITE)
 
         answered = _decided_articles(candidates)
         if wanted == "any":
@@ -3843,9 +3864,6 @@ def geography_queue(request):
             "remaining": total,
             "counties": counties,
             "newsrooms": newsrooms,
-            "datasets": Dataset.objects.order_by("label"),
-            "day_windows": review_queue.DAY_WINDOWS,
-            "default_days": "custom",
             "decisions": [{"name": v.name, "past": v.past} for v in queue_def.verbs],
             "queue_verbs": queue_def.verbs,
             "receipt": _receipt_counts(request.session.pop("geography_receipt", None)),

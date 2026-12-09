@@ -26,14 +26,21 @@ import pytest
 
 from explorer.models import Article, CandidateLink
 from review import queue as q
-from review.views import QUEUE_FILTER_KEYS
 
 
 def test_the_bounds_of_a_custom_range_are_remembered():
     """Without these the remembered filter is `days=custom` alone, which
-    is a range with no range."""
-    assert "since" in QUEUE_FILTER_KEYS
-    assert "until" in QUEUE_FILTER_KEYS
+    is a range with no range. The dates are kept by the bar every page
+    shares now (explorer/scope.py), and a custom range with neither bound
+    falls back to the default rather than to the whole corpus."""
+    from explorer import scope
+
+    assert "since" in scope.KEYS and "until" in scope.KEYS
+    kept = scope._clean(
+        {"days": "custom", "since": "2026-03-01", "until": "2026-03-31"}, None
+    )
+    assert (kept.since, kept.until) == ("2026-03-01", "2026-03-31")
+    assert scope._clean({"days": "custom"}, None).days == scope.DEFAULT_DAYS
 
 
 @pytest.mark.django_db(databases=["default", "crawler"])

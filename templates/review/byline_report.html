@@ -20,14 +20,13 @@
   <p class="receipt-line">The crawler database is unreachable.</p>
   {% endif %}
 
+  {% if not dataset %}
+  <p class="notice">
+    Choose a dataset in the bar above. A byline ruling belongs to one
+    dataset, so this page works one at a time.
+  </p>
+  {% endif %}
   <form method="get" class="action-bar">
-    <label>Directory
-      <select name="dataset">
-        {% for d in datasets %}
-        <option value="{{ d.slug }}" {% if dataset == d.slug %}selected{% endif %}>{{ d.label }}</option>
-        {% endfor %}
-      </select>
-    </label>
     <label>Report
       <select name="report">
         <option value="bylines" {% if which == "bylines" %}selected{% endif %}>bylines, with their newsrooms</option>

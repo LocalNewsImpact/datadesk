@@ -95,3 +95,32 @@ def health(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
     return HttpResponse("ok", content_type="text/plain")
+
+
+def set_scope(request):
+    """Store the bar's dataset and dates, and go back where they were set.
+
+    POST rather than a query string on the page itself: a page guarded by a
+    privilege refuses `?dataset=` for a dataset the person cannot act on
+    there, and the bar offers every dataset they may read.
+    """
+    from django.contrib.auth.decorators import login_required
+    from django.http import HttpResponseNotAllowed
+    from django.shortcuts import redirect
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    from explorer import scope
+
+    @login_required
+    def handle(request):
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        scope.remember(request, request.POST)
+        back = request.POST.get("next") or "/"
+        if not url_has_allowed_host_and_scheme(
+            back, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            back = "/"
+        return redirect(back)
+
+    return handle(request)
