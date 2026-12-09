@@ -424,11 +424,9 @@ input[type="checkbox"], input[type="radio"] {
 .scope-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2) var(--s-4);
+  gap: var(--s-2) var(--s-3);
   align-items: center;
-  padding: var(--s-2) var(--s-5);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-2);
+  margin-right: auto;
   font-size: var(--fs-sm, 0.875rem);
 }
 

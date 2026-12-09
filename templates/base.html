@@ -101,6 +101,12 @@
         somebody who wants dark all day on a machine set to light should not
         have to change the machine.
         {% endcomment %}
+        {% comment %}
+        The dataset and dates every page shares (explorer/scope.py), in the
+        header row beside the theme and the session rather than a second
+        band under it.
+        {% endcomment %}
+        {% if show_scope_bar %}{% include "_scope_bar.html" %}{% endif %}
         <div class="theme-toggle" role="group" aria-label="Colour theme">
           <button type="button" data-theme-choice="light">Light</button>
           <button type="button" data-theme-choice="dark">Dark</button>
@@ -121,7 +127,6 @@
         </nav>
         {% endif %}
       </header>
-      {% if show_scope_bar %}{% include "_scope_bar.html" %}{% endif %}
       <main>
         {% if messages %}
         <ul class="messages">
