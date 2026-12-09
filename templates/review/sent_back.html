@@ -16,6 +16,43 @@
   <p class="notice">Crawler database not connected.</p>
   {% else %}
 
+  {% comment %}
+  First, because these need a person: the crawler tried {{ max_tries }}
+  times and stopped (rule, 2026-12-09). Retry sends it back with fresh
+  tries; Cancel takes it off this list.
+  {% endcomment %}
+  {% if gave_up %}
+  <h2>Gave up ({{ gave_up|length }})</h2>
+  <table class="data">
+    <thead>
+      <tr><th>Story</th><th>Publisher</th><th>Sent to</th><th>Sent back</th><th>Retry or cancel</th></tr>
+    </thead>
+    <tbody>
+      {% for item in gave_up %}
+      <tr>
+        <td>
+          {% if item.article_id %}<a href="{% url 'explorer:article_detail' item.article_id %}">{{ item.title|default:item.url|truncatechars:90 }}</a>
+          {% else %}<a href="{{ item.url }}" rel="noopener noreferrer" target="_blank">{{ item.title|default:item.url|truncatechars:90 }}</a>{% endif %}
+          <div class="muted">{{ item.why|capfirst }}</div>
+        </td>
+        <td>{{ item.publisher }}</td>
+        <td>{{ item.stage }}</td>
+        <td>{{ item.row.requested_at|date:"M j, g:i a" }}<div class="muted">{{ item.row.requested_by }}</div></td>
+        <td>
+          <form method="post" class="inline-form">
+            {% csrf_token %}
+            <input type="hidden" name="row" value="{{ item.row.id }}">
+            <input type="text" name="reason" required placeholder="Why" aria-label="Why, for {{ item.title|default:item.url }}">
+            {% if item.retryable %}<button type="submit" name="verb" value="retry">Retry</button>{% endif %}
+            <button type="submit" name="verb" value="cancel">Cancel</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
   <h2>Waiting ({{ open|length }})</h2>
   {% if open %}
   <table class="data">
@@ -37,6 +74,13 @@
           {% if item.state == "stuck" %}<strong>Can't run:</strong> {{ item.why }}
           {% else %}{{ item.why|capfirst }}{% endif %}
           {% if item.status %}<div class="muted">story is {{ item.status|status_label }}</div>{% endif %}
+          <form method="post" class="inline-form">
+            {% csrf_token %}
+            <input type="hidden" name="row" value="{{ item.row.id }}">
+            <input type="hidden" name="verb" value="cancel">
+            <input type="text" name="reason" required placeholder="Why cancel" aria-label="Why cancel, for {{ item.title|default:item.url }}">
+            <button type="submit">Cancel</button>
+          </form>
         </td>
       </tr>
       {% endfor %}

@@ -573,15 +573,37 @@ def sent_back(request):
     from review import sent_back as rework_list
 
     selected = scope.current(request)
+    if request.method == "POST":
+        row = rework_list.find(request.user, selected, request.POST.get("row", ""))
+        if row is None:
+            raise Http404("No such sent-back story")
+        verb = request.POST.get("verb", "")
+        reason = request.POST.get("reason", "")
+        try:
+            if verb == "retry":
+                rework_list.retry(request.user, row, reason)
+                messages.success(request, "Sent back again, with fresh tries.")
+            elif verb == "cancel":
+                rework_list.cancel(request.user, row, reason)
+                messages.success(request, "Cancelled.")
+            else:
+                raise rework_list.Refused("Nothing was asked.")
+        except rework_list.Refused as refused:
+            messages.error(request, str(refused))
+        return redirect("review:sent_back")
     try:
         listing = rework_list.listed(request.user, selected)
         connected = True
     except DatabaseError:
-        listing, connected = {"open": [], "done": []}, False
+        listing, connected = {"gave_up": [], "open": [], "done": []}, False
     return render(
         request,
         "review/sent_back.html",
-        {"crawler_connected": connected, **listing},
+        {
+            "crawler_connected": connected,
+            "max_tries": rework_list.MAX_TRIES,
+            **listing,
+        },
     )
 
 

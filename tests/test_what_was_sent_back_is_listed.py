@@ -127,3 +127,85 @@ def test_the_nav_count_is_what_is_still_waiting(client, corpus):
     _sent(corpus, "mo", 7)
     _sent(corpus, "mo", 8, done=True)
     assert client.get("/review/counts/").json()["review:sent_back"] == 2
+
+
+# --- a fixed number of tries, then a person retries or cancels -------------
+
+
+def _gave_up(corpus, slug, n):
+    row = _sent(corpus, slug, n)
+    PipelineRework.objects.filter(pk=row.pk).update(
+        attempts=3, done_at=timezone.now(), outcome="failed_max_attempts"
+    )
+    CandidateLink.objects.filter(pk=row.record_id).update(status="extracted")
+    return PipelineRework.objects.get(pk=row.pk)
+
+
+def test_a_row_that_gave_up_is_listed_apart_with_retry_and_cancel(client, corpus):
+    _login(client)
+    _gave_up(corpus, "mo", 20)
+    page = client.get("/review/sent-back/")
+    body = page.content.decode()
+    assert [i["title"] for i in page.context["gave_up"]] == ["Story mo 20"]
+    assert "Gave up after 3 tries" in body
+    assert 'value="retry"' in body and 'value="cancel"' in body
+    assert client.get("/review/counts/").json()["review:sent_back"] == 1
+
+
+def test_a_failed_try_is_shown_while_it_waits(client, corpus):
+    _login(client)
+    row = _sent(corpus, "mo", 21)
+    PipelineRework.objects.filter(pk=row.pk).update(attempts=1)
+    assert "try 1 of 3 failed" in client.get("/review/sent-back/").content.decode()
+
+
+def test_retry_asks_again_with_fresh_tries_and_keeps_the_old_row(client, corpus):
+    _login(client)
+    old = _gave_up(corpus, "mo", 22)
+    client.post(
+        "/review/sent-back/",
+        {"row": old.pk, "verb": "retry", "reason": "login fixed"},
+    )
+    old.refresh_from_db()
+    fresh = PipelineRework.objects.filter(
+        record_id=old.record_id, done_at__isnull=True
+    ).get()
+    assert old.outcome.startswith("retried in datadesk: login fixed")
+    assert (fresh.attempts or 0) == 0 and fresh.stage == "extract"
+    assert CandidateLink.objects.get(pk=old.record_id).status == "refetch"
+
+
+def test_cancel_closes_a_waiting_row_and_releases_its_link(client, corpus):
+    _login(client)
+    row = _sent(corpus, "mo", 23)
+    client.post("/review/sent-back/", {"row": row.pk, "verb": "cancel", "reason": "x"})
+    row.refresh_from_db()
+    assert row.done_at is not None
+    assert row.outcome == "cancelled in datadesk: x"
+    assert CandidateLink.objects.get(pk=row.record_id).status == "extracted"
+
+
+def test_cancel_dismisses_a_row_that_gave_up(client, corpus):
+    _login(client)
+    row = _gave_up(corpus, "mo", 24)
+    client.post("/review/sent-back/", {"row": row.pk, "verb": "cancel", "reason": "y"})
+    row.refresh_from_db()
+    assert row.outcome.startswith("dismissed in datadesk: y")
+    assert client.get("/review/sent-back/").context["gave_up"] == []
+
+
+def test_an_action_needs_a_reason(client, corpus):
+    _login(client)
+    row = _gave_up(corpus, "mo", 25)
+    client.post("/review/sent-back/", {"row": row.pk, "verb": "retry", "reason": " "})
+    row.refresh_from_db()
+    assert row.outcome == "failed_max_attempts"
+
+
+def test_another_datasets_row_cannot_be_touched(client, corpus):
+    row = _gave_up(corpus, "il", 26)
+    _login(client, scope="mo")
+    answer = client.post(
+        "/review/sent-back/", {"row": row.pk, "verb": "cancel", "reason": "z"}
+    )
+    assert answer.status_code == 404

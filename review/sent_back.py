@@ -26,7 +26,21 @@ from explorer.models import Article, CandidateLink, Dataset, PipelineRework
 
 WAITING = "waiting"
 STUCK = "stuck"
+GAVE_UP = "gave_up"
 DONE = "done"
+
+#: The crawler's limit (`rework.MAX_ATTEMPTS`): after this many tries it
+#: closes the row with `ABANDONED`. Rule, 2026-12-09: a fixed number of
+#: tries, then the row is reported here as given up and a person retries or
+#: cancels it.
+MAX_TRIES = 3
+ABANDONED = "failed_max_attempts"
+
+#: What a person's close writes as the outcome, so the table tells it from
+#: the crawler's own outcomes.
+CANCELLED = "cancelled in datadesk: "
+DISMISSED = "dismissed in datadesk: "
+RETRIED = "retried in datadesk: "
 
 #: The step a row asks for, as a reader says it.
 STAGE_WORDS = {
@@ -157,7 +171,9 @@ def _describe(rows):
             status = getattr(story, "status", None) or getattr(link, "status", "") or ""
             article_id = getattr(story, "id", None)
 
-        if row.done_at is not None:
+        if row.done_at is not None and row.outcome == ABANDONED:
+            state, why = GAVE_UP, f"gave up after {MAX_TRIES} tries"
+        elif row.done_at is not None:
             state, why = DONE, row.outcome or ""
         elif row.record_type == "candidate_link" and (
             source is None or source.id in unserved
@@ -165,6 +181,8 @@ def _describe(rows):
             state, why = STUCK, why_not_served(source)
         else:
             state, why = WAITING, f"waiting for {STAGE_WORDS.get(row.stage, row.stage)}"
+            if row.attempts:
+                why += f" (try {row.attempts} of {MAX_TRIES} failed)"
         out.append(
             {
                 "row": row,
@@ -176,6 +194,8 @@ def _describe(rows):
                 "status": status,
                 "state": state,
                 "why": why,
+                "link": link,
+                "retryable": row.record_type == "candidate_link" and link is not None,
             }
         )
     return out
@@ -190,11 +210,110 @@ def listed(user, selected):
     done_rows = list(finished[:DONE_SHOWN])
     described = _describe(open_rows + done_rows)
     return {
-        "open": [d for d in described if d["state"] != DONE],
+        "gave_up": [d for d in described if d["state"] == GAVE_UP],
+        "open": [d for d in described if d["state"] in (WAITING, STUCK)],
         "done": [d for d in described if d["state"] == DONE],
     }
 
 
 def open_count(user, selected) -> int:
-    """How many sent-back stories are still waiting: the nav's (nn)."""
-    return rows_for(user, selected).filter(done_at__isnull=True).count()
+    """The nav's (nn): what is still waiting, and what gave up and has not
+    been retried or cancelled -- the rows a person has something to do with
+    or wait for."""
+    return (
+        rows_for(user, selected)
+        .filter(Q(done_at__isnull=True) | Q(outcome=ABANDONED))
+        .count()
+    )
+
+
+class Refused(ValueError):
+    """An action this module will not carry out; the message is for people."""
+
+
+def find(user, selected, row_id):
+    """A row this person may act on, or None."""
+    return rows_for(user, selected).filter(pk=row_id).first()
+
+
+def cancel(user, row, reason: str):
+    """Stop asking for the work.
+
+    An open row is closed, and a link waiting at `refetch` is put back at
+    `extracted` -- the story it already holds stands, and the nightly
+    repair-link-status sets the link from the story. A row that gave up is
+    already closed: cancelling it is a dismissal, recorded on its outcome,
+    so it leaves the Gave up list.
+    """
+    from django.utils import timezone
+
+    from review.services import audited_update
+
+    reason = (reason or "").strip()
+    if not reason:
+        raise Refused("Say why before cancelling.")
+    if row.done_at is None:
+        audited_update(
+            user,
+            [row],
+            {"done_at": timezone.now(), "outcome": f"{CANCELLED}{reason}"},
+            action="rework:cancel",
+            reason=reason,
+        )
+        if row.record_type == "candidate_link":
+            link = CandidateLink.objects.filter(pk=row.record_id).first()
+            if link is not None and link.status == "refetch":
+                audited_update(
+                    user,
+                    [link],
+                    {"status": "extracted"},
+                    action="rework:cancel",
+                    reason=reason,
+                )
+        return
+    if row.outcome != ABANDONED:
+        raise Refused("That work is already finished.")
+    audited_update(
+        user,
+        [row],
+        {"outcome": f"{DISMISSED}{reason} (gave up after {MAX_TRIES} tries)"},
+        action="rework:dismiss",
+        reason=reason,
+    )
+
+
+def retry(user, row, reason: str):
+    """Ask for the work again, with a fresh set of tries.
+
+    A new row, not the old one reset: the old row is the record of three
+    failed tries and stays as it was, its outcome noting the retry. A link
+    whose story exists goes back to `refetch`, the status a re-fetch is
+    served from; a link with no story yet is served from `article`.
+    """
+    from review.dispositions import _owe_a_fetch
+    from review.services import audited_update
+
+    reason = (reason or "").strip()
+    if not reason:
+        raise Refused("Say why before retrying.")
+    if row.done_at is None or row.outcome != ABANDONED:
+        raise Refused("Only work that gave up can be retried.")
+    if row.record_type != "candidate_link":
+        raise Refused("Only a fetch can be retried here.")
+    link = CandidateLink.objects.filter(pk=row.record_id).first()
+    if link is None:
+        raise Refused("That link no longer exists.")
+    has_story = Article.objects.filter(candidate_link_id=link.id).exists()
+    wanted = "refetch" if has_story else "article"
+    if link.status != wanted:
+        audited_update(
+            user, [link], {"status": wanted}, action="rework:retry", reason=reason
+        )
+    audited_update(
+        user,
+        [row],
+        {"outcome": f"{RETRIED}{reason} (gave up after {MAX_TRIES} tries)"},
+        action="rework:retry",
+        reason=reason,
+    )
+    _owe_a_fetch(link, user=user, reason=f"retried: {reason}")
