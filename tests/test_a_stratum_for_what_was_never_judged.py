@@ -20,7 +20,7 @@ not a second opinion, so it is kept out of the strata that are.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -44,7 +44,8 @@ def _row(crawler_schema, link_id, meta, margin, sniffer=True, status="discovered
         url=f"https://example.com/{link_id}",
         source=source,
         status=status,
-        discovered_at=datetime(2026, 3, 10, 12, tzinfo=UTC),
+        # Recent: nothing waits in the discovery queue past 30 days.
+        discovered_at=datetime.now(UTC) - timedelta(days=3),
     )
     return UrlVerification.objects.using("crawler").create(
         id=f"v-{link_id}",

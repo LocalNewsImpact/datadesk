@@ -437,15 +437,40 @@ def percentile(margin, cuts):
     return max(0, min(100, bisect.bisect_right(cuts, margin) - 1))
 
 
-#: What the discovery cohort opens on. The corpus this queue reviews was
-#: discovered in March 2026 and the crawler has been idle since August,
-#: so a relative window ("last 30 days") opens on nothing. The window
-#: control still offers the usual ones; this is only where it starts.
+#: NOTHING SITS IN THIS QUEUE PAST 30 DAYS. A link waiting to be answered
+#: was discovered in the last MAX_AGE_DAYS, whatever window is chosen:
+#: the queue used to open on March 2026, and in December 259 of March's
+#: random sample were still waiting -- most of them stories the pipeline
+#: had fetched months before. Older answers can still be looked back on
+#: (the Decision filter); only the work to do is bounded.
+#:
+#: The window opens on the last 30 days too. When discovery is idle the
+#: queue is empty, which is the truth: nothing recent is waiting.
+MAX_AGE_DAYS = 30
+
+#: Where the window opens for the queues that still read the March cohort
+#: by default (the geography queue shares this control).
 DEFAULT_SINCE = "2026-03-01"
 DEFAULT_UNTIL = "2026-04-01"
 
 
-def window_for(params):
+def oldest_waiting():
+    """The earliest discovery date a link still waiting may have."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    return timezone.now() - timedelta(days=MAX_AGE_DAYS)
+
+
+def waiting_window(start, end):
+    """A window narrowed to what may still be waiting: never earlier
+    than `oldest_waiting()`."""
+    floor = oldest_waiting()
+    return (floor if start is None or start < floor else start), end
+
+
+def window_for(params, default_days=None):
     """The cohort bounds a reviewer asked for, as aware datetimes.
 
     The same vocabulary the extraction queue uses -- `days` of 30, 90,
@@ -453,6 +478,9 @@ def window_for(params):
     on every queue. `all` is a real question here: 236,160 verifications
     exist and "has this publisher ever had a URL rejected" is asked of
     the lot.
+
+    With no `days`: `default_days` if given (the discovery queue's
+    MAX_AGE_DAYS), else the March cohort.
     """
     from datetime import datetime, timedelta
 
@@ -465,6 +493,8 @@ def window_for(params):
             return fallback
 
     window = params.get("days")
+    if not window and default_days:
+        window = str(default_days)
     if window == "all":
         return None, None
     if window == "custom" or not window:

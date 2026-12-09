@@ -2280,7 +2280,13 @@ def discovery_queue(request):
     # The bar's dates, on when each link was found: an unfetched link has
     # no publish date. Its dataset by id, which is what links carry.
     selected = scope.current(request)
-    start, end = discovery.window_for(scope.params(request))
+    start, end = discovery.window_for(
+        scope.params(request), default_days=discovery.MAX_AGE_DAYS
+    )
+    if not request.GET.get("decision"):
+        # The work to do is never older than MAX_AGE_DAYS; looking back
+        # at answers (the Decision filter) keeps the chosen window.
+        start, end = discovery.waiting_window(start, end)
     dataset = ""
     if selected.dataset:
         dataset = (

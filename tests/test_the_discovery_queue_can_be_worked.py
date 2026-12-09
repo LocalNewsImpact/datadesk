@@ -13,7 +13,7 @@ be drawn is not an error rate.
 """
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.contrib.auth.models import User
@@ -57,7 +57,7 @@ def reviewer(db):
     return user
 
 
-def _link(crawler_schema, link_id, discovered="2026-03-10", status="not_article"):
+def _link(crawler_schema, link_id, discovered=None, status="not_article"):
     source = Source.objects.using("crawler").filter(id="s1").first()
     if source is None:
         source = Source.objects.using("crawler").create(
@@ -68,8 +68,11 @@ def _link(crawler_schema, link_id, discovered="2026-03-10", status="not_article"
         url=f"https://example.com/{link_id}",
         source=source,
         status=status,
-        discovered_at=datetime.fromisoformat(f"{discovered}T12:00:00").replace(
-            tzinfo=UTC
+        # Recent by default: nothing waits in this queue past 30 days.
+        discovered_at=(
+            datetime.fromisoformat(f"{discovered}T12:00:00").replace(tzinfo=UTC)
+            if discovered
+            else datetime.now(UTC) - timedelta(days=3)
         ),
     )
 
@@ -1006,3 +1009,42 @@ def test_a_rejected_row_shows_nothing_in_the_outcome_column(
     assert "Not a story" not in cell, "the rejection was printed twice"
     assert "dropped" not in cell
     assert "&mdash;" in cell or "—" in cell
+
+
+# ------------------------------------------------------------ 30 days
+
+
+def test_nothing_waits_in_the_queue_past_30_days(client, reviewer, crawler_schema):
+    """A link waiting to be answered was found in the last 30 days,
+    whatever window is chosen. In December, 259 of March's random sample
+    were still waiting."""
+    old = datetime.now(UTC) - timedelta(days=45)
+    recent = _link(crawler_schema, "recent")
+    stale = _link(crawler_schema, "stale", discovered=old.date().isoformat())
+    for link in (recent, stale):
+        _verification(crawler_schema, link, 5.0, True)
+    client.force_login(reviewer)
+    for query in ({}, {"days": "all"}, {"days": "365"}):
+        body = client.get(reverse("review:discovery"), query).content.decode()
+        assert "example.com/recent" in body, query
+        assert "example.com/stale" not in body, query
+
+
+def test_an_old_answer_can_still_be_looked_back_on(client, reviewer, crawler_schema):
+    old = datetime.now(UTC) - timedelta(days=45)
+    stale = _link(crawler_schema, "answered", discovered=old.date().isoformat())
+    _verification(crawler_schema, stale, 5.0, True)
+    client.force_login(reviewer)
+    _answer(client, stale.id, discovery.NOT_A_STORY, "section_index")
+    body = client.get(
+        reverse("review:discovery"), {"days": "all", "decision": "any"}
+    ).content.decode()
+    assert "example.com/answered" in body
+
+
+def test_the_window_opens_on_the_last_30_days_here_only():
+    start, end = discovery.window_for({}, default_days=discovery.MAX_AGE_DAYS)
+    assert end is None
+    assert abs((datetime.now(UTC) - start) - timedelta(days=30)) < timedelta(minutes=1)
+    # The geography queue shares the control and keeps its cohort.
+    assert discovery.window_for({})[0] == datetime(2026, 3, 1, tzinfo=UTC)
