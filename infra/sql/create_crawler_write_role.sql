@@ -161,11 +161,14 @@ GRANT DELETE ON dataset_sources TO datadesk_rw;
 -- needed: the console reads outstanding rework rows before writing, so
 -- asking twice is the same ask.
 --
--- No UPDATE on either, and no DELETE on a rework row (a manual place may be
--- taken back: below). A manual place is a record of what
--- a person said; a rework row is closed by the CRAWLER when a stage
--- handles it, and closed is the record of what happened. Neither is the
--- console's to revise.
+-- No DELETE on a rework row (a manual place may be taken back: below). A
+-- manual place is a record of what a person said; a rework row is closed,
+-- never removed, and closed is the record of what happened.
+--
+-- A rework row IS closed here, by a person, when no stage will serve it
+-- (decided 2026-12-09: the console is the crawler's control plane). Only
+-- `done_at` and `outcome`; explorer/owed.py writes the outcome as
+-- "closed in datadesk: <reason>" with an audit entry.
 --
 -- Both grants existed only in production, applied by hand, and were
 -- written down nowhere: rebuilding this role from this file would have
@@ -184,6 +187,7 @@ GRANT DELETE ON article_places_manual TO datadesk_rw;
 GRANT USAGE ON SEQUENCE article_places_manual_id_seq TO datadesk_rw;
 GRANT INSERT ON pipeline_rework TO datadesk_rw;
 GRANT USAGE ON SEQUENCE pipeline_rework_id_seq TO datadesk_rw;
+GRANT UPDATE (done_at, outcome) ON pipeline_rework TO datadesk_rw;
 
 -- Byline review (crawler #660, #661). Two tables, and they are not the same
 -- kind of thing.

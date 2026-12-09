@@ -130,6 +130,11 @@ WRITABLE = {
     # `applied_at` is in here because clearing it is how a re-decision asks
     # the crawler to write the new names over the old ones; leaving it set
     # would record a decision the corpus never received.
+    # CLOSED BY A PERSON (decided 2026-12-09: the console is the crawler's
+    # control plane). A rework row no stage will serve stays open for ever;
+    # explorer/owed.py closes one with `done_at` and an outcome naming the
+    # console and the reason. Nothing else about a row is revised here.
+    PipelineRework: ("done_at", "outcome"),
     BylineNormalization: (
         "canonical_names",
         "decision",

@@ -587,9 +587,11 @@ class PipelineRework(CrawlerModel):
     stage itself. Closed rather than deleted: "what did housekeeping do"
     is a question.
 
-    Created here, never updated or deleted here. One outstanding row per
-    (record, stage) -- the crawler's partial unique index -- so asking
-    twice is the same ask.
+    Created here, never deleted here. Closed here only by a person, for work
+    no stage will serve (explorer/owed.py: `done_at` and an outcome starting
+    "closed in datadesk: "); otherwise the crawler closes it. One
+    outstanding row per (record, stage) -- the crawler's partial unique
+    index -- so asking twice is the same ask.
 
     See MizzouNewsCrawler/docs/HOUSEKEEPING_PLAN.md.
     """
