@@ -564,13 +564,16 @@ def test_a_link_left_at_verifications_input_is_moved_and_asked_for(corpus):
     )
 
 
-def test_such_a_link_with_an_article_is_moved_but_owes_no_fetch(corpus):
+def test_such_a_link_with_an_article_is_left_to_the_crawler_and_owes_no_fetch(
+    corpus,
+):
+    """The crawler's repair-link-status sets a link from its story."""
     _article(corpus, "a31", "cleaned", link_status="discovered", text=BODY)
     _decide("discovery", "candidate_link", "cl-a31", "story", value="news")
 
     plan = reconcile.build_plan()
 
-    assert next(c for c in plan.changes if c.pk == "cl-a31").after == "article"
+    assert "cl-a31" not in [c.pk for c in plan.changes]
     assert ("candidate_link", "cl-a31", "extract") not in [
         (r.record_type, r.record_id, r.stage) for r in plan.rework
     ]

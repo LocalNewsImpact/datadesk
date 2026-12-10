@@ -90,11 +90,19 @@ class Rework:
 #: a stage outside this set is asking for something no workflow runs.
 HOUSEKEEPING_STAGES = ("extract", "classify", "enrich")
 
+#: Link statuses that record what a fetch of the page got: gone, a PDF, no
+#: story on it, or the story already held under another URL. Each is the
+#: page's answer; none is a status a discovery ruling should undo.
+FETCH_ANSWERED = frozenset(
+    {"404", "410", "not_found", "pdf_document", "no_story_text", "duplicate"}
+)
+
 #: The status a record must already carry for a stage to select it. A row
 #: written against any other status sits open forever, because the stage
 #: reads `pipeline_rework` AND its own status filter.
 STAGE_SELECTS = {
-    "extract": ("article",),
+    # `refetch` too: extraction serves a link rewound for another fetch.
+    "extract": ("article", REFETCH_LINK),
     "classify": ("cleaned", "local"),
     "enrich": ("labeled",),
 }
@@ -478,6 +486,22 @@ def plan_kind_mismatch(plan):
             for article_id in articles_of.get(link_id, ())
         ):
             continue
+        if articles_of.get(link_id):
+            # A LINK WITH A STORY TAKES ITS STATUS FROM THE STORY.
+            #
+            # The crawler's repair-link-status sets it every housekeeping
+            # run, and the story loop below enforces the kind on the story
+            # itself. Moving the link here too put two writers on one
+            # column: on 2026-12-09 this rule moved 198 Mizzou links back to
+            # `article` (139 obituaries, 30 opinion) that the repair had set
+            # from their stories hours before, and the repair set them back.
+            continue
+        if link.status in FETCH_ANSWERED:
+            # THE PAGE HAS ANSWERED. A 404 is the publisher's answer, and
+            # moving the link back to `article` asks for the same page
+            # again: three Mizzou links were fetched 87 to 90 times by
+            # 2026-12-09, each ending 404, each moved back the same night.
+            continue
         if link.status == REFETCH_LINK:
             # A fetch somebody asked for and extraction has not made yet.
             # Moving the link to `article` cancels it: the article already
@@ -839,11 +863,126 @@ def plan_work_a_disposition_still_owes(plan):
         )
 
 
+#: The verbs by which a person says "this is a story": put it back, or
+#: fetch it again because the capture is wrong. The crawler reads the same
+#: three (`src/enrichment/hold.py` STORY_RULINGS).
+STORY_RULINGS = ("restore", "fetch_again", "fetch_logged_in")
+
+
+def plan_release_a_story_the_gate_held(plan):
+    """A story a person ruled a story, held again by enrichment's gate.
+
+    Rule, 2026-12-09: "Why would an automated gate hold a story we labeled
+    as a story. If the content is lacking that is a new/different judgment
+    than the admin ruling it is a story." The crawler's gate no longer
+    holds such a story; this releases the ones it held before it learned
+    that. Six Mizzou March stories sat at `in_review` in no queue -- the
+    queue counted the claim as answered and hid them.
+
+    Back to `labeled` for enrichment, which now enriches it or, where the
+    content is lacking, ends it at `enrichment_skipped` with the reason.
+    Only where the person's LATEST word is a story ruling: an accept of the
+    hold made after it is the person agreeing with the gate.
+    """
+    from lnic_contracts import review_note as _contract
+
+    from explorer.models import Article
+
+    ruled = {
+        row.subject_id: row.verb
+        for row in _decisions("extraction")
+        if row.verb in STORY_RULINGS
+    }
+    if not ruled:
+        return
+    for article in Article.objects.filter(
+        id__in=list(ruled), status=_contract.IN_REVIEW
+    ).only("id", "status", "metadata"):
+        note = (article.metadata or {}).get(_contract.METADATA_KEY) or {}
+        if note.get("stage") != "enrichment":
+            continue
+        plan.add(
+            "article",
+            article.id,
+            "status",
+            article.status,
+            "labeled",
+            f"review: {ruled[article.id]}, a story the gate held",
+            stage="enrich",
+        )
+
+
+def plan_fetch_a_bad_capture(plan):
+    """A story whose body a person called garbage is owed a fetch.
+
+    Rule (memory: a refetch or paywall-stub ruling means a re-fetch): "An
+    article, but the body is garbage" says the capture is wrong, and the
+    only thing that fixes a capture is fetching the page again -- logged in
+    where the crawler holds a login, anonymously where it does not. The
+    decision parked the story at `paused` and asked for nothing: twelve
+    Mizzou March stories ruled that way in September were still parked on
+    2026-12-09.
+
+    Asked once per decision. A fetch that gets nothing better leaves the
+    story where it was and closes its row `no_improvement`, and that row,
+    written after the decision, is the answer: the story is not asked for
+    again. A publisher the crawler will not serve (paused, or a login it
+    needs and does not hold) is left alone; its stories wait with it.
+    """
+    from explorer.models import Article, PipelineRework
+    from explorer.owed import _unservable_sources
+    from review.dispositions import BAD_CAPTURE, REEXTRACT_TO
+
+    decided = {
+        row.subject_id: row
+        for row in _decisions("extraction", ["reject"])
+        if ((row.wrote or {}).get("content_type") or row.value or "") == BAD_CAPTURE
+    }
+    if not decided:
+        return
+    unserved = set(_unservable_sources().values_list("id", flat=True))
+    articles = (
+        Article.objects.filter(id__in=list(decided), status=REEXTRACT_TO)
+        .select_related("candidate_link")
+        .only(
+            "id",
+            "status",
+            "candidate_link__id",
+            "candidate_link__status",
+            "candidate_link__source",
+        )
+    )
+    for article in articles:
+        link = article.candidate_link
+        if link is None or link.status == REFETCH_LINK:
+            continue
+        if link.source_id in unserved:
+            continue
+        row = decided[article.id]
+        if PipelineRework.objects.filter(
+            record_type="candidate_link",
+            record_id=link.id,
+            requested_at__gte=row.decided_at,
+        ).exists():
+            continue
+        plan.add(
+            "candidate_link",
+            link.id,
+            "status",
+            link.status,
+            REFETCH_LINK,
+            "extraction: the body is garbage, fetch it again",
+            stage="extract",
+        )
+
+
 RULES = (
     plan_not_a_story,
     plan_rejected_in_extraction,
     plan_kind_mismatch,
     plan_parked_by_review,
+    plan_release_a_story_the_gate_held,
+    plan_fetch_a_bad_capture,
     # After the rules that move records: a record this run has just moved
     # already carries its request, and this asks for the ones nothing did.
     plan_work_a_disposition_still_owes,

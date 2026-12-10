@@ -279,3 +279,15 @@ def test_another_datasets_row_cannot_be_touched(client, corpus):
         "/review/sent-back/", {"row": row.pk, "verb": "cancel", "reason": "z"}
     )
     assert answer.status_code == 404
+
+
+def test_a_refetch_no_better_says_it_was_kept_as_it_was(client, corpus):
+    """Rule, 2026-12-09: the discontinuation is noted in the send back
+    queue."""
+    _login(client)
+    row = _sent(corpus, "mo", 50, done=True)
+    PipelineRework.objects.filter(pk=row.pk).update(outcome="no_improvement")
+    page = client.get("/review/sent-back/")
+    assert [i["why"] for i in page.context["done"]] == [
+        "Re-fetched, no better: kept as it was"
+    ]
