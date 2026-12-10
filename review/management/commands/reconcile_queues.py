@@ -29,6 +29,45 @@ class Command(BaseCommand):
             ),
         )
 
+        parser.add_argument(
+            "--release",
+            metavar="DATASET",
+            help=(
+                "Also release records parked before 2026-12-10 -- stories a "
+                "person ruled a story that the gate held, and garbage bodies "
+                "owed a fetch -- for this dataset (slug) only. Needs --since "
+                "and --until. Never part of the nightly run."
+            ),
+        )
+        parser.add_argument("--since", help="First publish date, YYYY-MM-DD.")
+        parser.add_argument("--until", help="Last publish date, YYYY-MM-DD, included.")
+
+    def _window(self, options):
+        import datetime as dt
+
+        from django.utils import timezone
+
+        from explorer.models import Dataset
+
+        slug = options.get("release")
+        if not slug:
+            return None
+        if not (options.get("since") and options.get("until")):
+            raise CommandError("--release needs --since and --until.")
+        dataset = Dataset.objects.filter(slug=slug).first()
+        if dataset is None:
+            raise CommandError(f"No dataset {slug!r}.")
+        try:
+            since = dt.date.fromisoformat(options["since"])
+            until = dt.date.fromisoformat(options["until"])
+        except ValueError as e:
+            raise CommandError(f"Dates are YYYY-MM-DD: {e}") from e
+        start = timezone.make_aware(dt.datetime.combine(since, dt.time()))
+        end = timezone.make_aware(
+            dt.datetime.combine(until + dt.timedelta(days=1), dt.time())
+        )
+        return reconcile.Window(dataset.id, start, end)
+
     def handle(self, *args, **options):
         # BEFORE the plan, not after. A run with nothing to do used to
         # return early and never reach this check, so a schedule whose
@@ -39,7 +78,7 @@ class Command(BaseCommand):
         if options["apply"]:
             actor = self._actor(options.get("actor"))
 
-        plan = reconcile.build_plan()
+        plan = reconcile.build_plan(release=self._window(options))
 
         # A plan of rework rows alone is work (plan item V3): a disposition
         # that owes a stage and moves nothing is a repair, and returning here

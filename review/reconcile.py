@@ -869,7 +869,32 @@ def plan_work_a_disposition_still_owes(plan):
 STORY_RULINGS = ("restore", "fetch_again", "fetch_logged_in")
 
 
-def plan_release_a_story_the_gate_held(plan):
+@dataclass(frozen=True)
+class Window:
+    """One dataset and a publish-date window, named by the person running it.
+
+    The two rules below release records parked before the rules that would
+    have kept them moving existed. They are NOT nightly: run nightly they
+    reached every dataset -- 38 WSU stories and 3 Mizzou stories outside
+    March on the first dry run -- and those are not to be processed
+    (decided 2026-12-10). They run only for the window given on the command
+    line (`reconcile_queues --release DATASET --since --until`).
+    """
+
+    dataset_id: str
+    start: object
+    end: object
+
+
+def _in_window(articles, window):
+    from review.queue import _dated_within
+
+    return articles.filter(dataset_id=window.dataset_id).filter(
+        _dated_within(window.start, window.end)
+    )
+
+
+def plan_release_a_story_the_gate_held(plan, window):
     """A story a person ruled a story, held again by enrichment's gate.
 
     Rule, 2026-12-09: "Why would an automated gate hold a story we labeled
@@ -895,9 +920,11 @@ def plan_release_a_story_the_gate_held(plan):
     }
     if not ruled:
         return
-    for article in Article.objects.filter(
-        id__in=list(ruled), status=_contract.IN_REVIEW
-    ).only("id", "status", "metadata"):
+    held = _in_window(
+        Article.objects.filter(id__in=list(ruled), status=_contract.IN_REVIEW),
+        window,
+    )
+    for article in held.only("id", "status", "metadata"):
         note = (article.metadata or {}).get(_contract.METADATA_KEY) or {}
         if note.get("stage") != "enrichment":
             continue
@@ -912,7 +939,7 @@ def plan_release_a_story_the_gate_held(plan):
         )
 
 
-def plan_fetch_a_bad_capture(plan):
+def plan_fetch_a_bad_capture(plan, window):
     """A story whose body a person called garbage is owed a fetch.
 
     Rule (memory: a refetch or paywall-stub ruling means a re-fetch): "An
@@ -942,7 +969,10 @@ def plan_fetch_a_bad_capture(plan):
         return
     unserved = set(_unservable_sources().values_list("id", flat=True))
     articles = (
-        Article.objects.filter(id__in=list(decided), status=REEXTRACT_TO)
+        _in_window(
+            Article.objects.filter(id__in=list(decided), status=REEXTRACT_TO),
+            window,
+        )
         .select_related("candidate_link")
         .only(
             "id",
@@ -981,8 +1011,6 @@ RULES = (
     plan_rejected_in_extraction,
     plan_kind_mismatch,
     plan_parked_by_review,
-    plan_release_a_story_the_gate_held,
-    plan_fetch_a_bad_capture,
     # After the rules that move records: a record this run has just moved
     # already carries its request, and this asks for the ones nothing did.
     plan_work_a_disposition_still_owes,
@@ -990,11 +1018,24 @@ RULES = (
 )
 
 
-def build_plan():
-    """What a run would do, without doing any of it."""
+#: Run only for a named dataset and window (`Window`), never nightly.
+RELEASE_RULES = (
+    plan_release_a_story_the_gate_held,
+    plan_fetch_a_bad_capture,
+)
+
+
+def build_plan(release=None):
+    """What a run would do, without doing any of it.
+
+    `release`, a `Window`, adds `RELEASE_RULES` for that dataset and window.
+    """
     plan = Plan()
     for rule in RULES:
         rule(plan)
+    if release is not None:
+        for rule in RELEASE_RULES:
+            rule(plan, release)
     return plan.resolve()
 
 

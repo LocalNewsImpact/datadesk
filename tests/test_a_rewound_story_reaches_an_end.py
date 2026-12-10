@@ -45,7 +45,21 @@ def _link(source, pk, status):
     )
 
 
-def _article(source, pk, status, *, link_status="extracted", metadata=None):
+MARCH = reconcile.Window(
+    "d1",
+    timezone.make_aware(dt.datetime(2026, 3, 1)),
+    timezone.make_aware(dt.datetime(2026, 4, 1)),
+)
+IN_MARCH = timezone.make_aware(dt.datetime(2026, 3, 15, 12))
+
+
+def _release():
+    return reconcile.build_plan(release=MARCH)
+
+
+def _article(
+    source, pk, status, *, link_status="extracted", metadata=None, published=IN_MARCH
+):
     from explorer.models import Article
 
     return Article.objects.create(
@@ -55,6 +69,7 @@ def _article(source, pk, status, *, link_status="extracted", metadata=None):
         dataset_id="d1",
         text="A body with real words in it. " * 20,
         metadata=metadata or {},
+        publish_date=published,
     )
 
 
@@ -106,7 +121,7 @@ HELD_AT_ENRICHMENT = {
 def test_a_ruled_story_held_by_the_gate_goes_back_to_enrichment(corpus, verb):
     _article(corpus, "h1", "in_review", metadata=HELD_AT_ENRICHMENT)
     _decide("extraction", "h1", verb, at=DEC)
-    plan = reconcile.build_plan()
+    plan = _release()
     assert _changes(plan, "h1") == {("article", "labeled")}
     assert _asked(plan, "h1") == {("article", "enrich")}
 
@@ -115,14 +130,14 @@ def test_an_accept_after_the_ruling_is_the_person_agreeing_with_the_gate(corpus)
     _article(corpus, "h2", "in_review", metadata=HELD_AT_ENRICHMENT)
     _decide("extraction", "h2", "restore", at=SEPT)
     _decide("extraction", "h2", "accept", at=DEC)
-    assert _changes(reconcile.build_plan(), "h2") == set()
+    assert _changes(_release(), "h2") == set()
 
 
 def test_a_hold_raised_at_extraction_is_the_queues_to_answer(corpus):
     held = {"review": {**HELD_AT_ENRICHMENT["review"], "stage": "extraction"}}
     _article(corpus, "h3", "in_review", metadata=held)
     _decide("extraction", "h3", "restore", at=DEC)
-    assert _changes(reconcile.build_plan(), "h3") == set()
+    assert _changes(_release(), "h3") == set()
 
 
 # --- a garbage body is owed a fetch -------------------------------------------
@@ -133,7 +148,7 @@ GARBAGE = {"body": "garbage", "rewound_to": "paused", "content_type": "text_is_g
 def test_a_garbage_body_parked_in_september_is_fetched_again(corpus):
     _article(corpus, "g1", "paused")
     _decide("extraction", "g1", "reject", after="paused", wrote=GARBAGE)
-    plan = reconcile.build_plan()
+    plan = _release()
     assert _changes(plan, "cl-g1") == {("candidate_link", "refetch")}
     assert _asked(plan, "cl-g1") == {("candidate_link", "extract")}
     assert _changes(plan, "g1") == set(), "the story stays parked until then"
@@ -155,7 +170,7 @@ def test_a_fetch_that_answered_the_ruling_is_not_asked_again(corpus):
         done_at=timezone.now(),
         outcome="no_improvement",
     )
-    assert _changes(reconcile.build_plan(), "cl-g2") == set()
+    assert _changes(_release(), "cl-g2") == set()
 
 
 def test_a_garbage_body_on_a_paused_publisher_waits_with_it(corpus):
@@ -164,7 +179,7 @@ def test_a_garbage_body_on_a_paused_publisher_waits_with_it(corpus):
     Source.objects.filter(pk=corpus.pk).update(status="paused")
     _article(corpus, "g3", "paused")
     _decide("extraction", "g3", "reject", after="paused", wrote=GARBAGE)
-    assert _changes(reconcile.build_plan(), "cl-g3") == set()
+    assert _changes(_release(), "cl-g3") == set()
 
 
 def test_another_reject_type_is_not_a_fetch(corpus):
@@ -176,9 +191,7 @@ def test_another_reject_type_is_not_a_fetch(corpus):
         after="obituary",
         wrote={"content_type": "obituary"},
     )
-    assert ("candidate_link", "refetch") not in _changes(
-        reconcile.build_plan(), "cl-g4"
-    )
+    assert ("candidate_link", "refetch") not in _changes(_release(), "cl-g4")
 
 
 def test_a_garbage_ruling_now_asks_for_the_page_at_once(corpus):
@@ -242,3 +255,39 @@ def test_an_unfetched_link_is_still_sent_to_be_fetched(corpus):
     plan = reconcile.build_plan()
     assert _changes(plan, "cl-k3") == {("candidate_link", "article")}
     assert _asked(plan, "cl-k3") == {("candidate_link", "extract")}
+
+
+# --- the release rules run only for the window a person names ---------------
+
+
+def test_the_nightly_run_releases_nothing(corpus):
+    """Decided 2026-12-10: the 38 WSU stories and 3 Mizzou stories outside
+    March the first dry run reached are not to be processed."""
+    _article(corpus, "n1", "in_review", metadata=HELD_AT_ENRICHMENT)
+    _decide("extraction", "n1", "restore", at=DEC)
+    _article(corpus, "n2", "paused")
+    _decide("extraction", "n2", "reject", after="paused", wrote=GARBAGE)
+    plan = reconcile.build_plan()
+    assert _changes(plan, "n1") == set()
+    assert _changes(plan, "cl-n2") == set()
+
+
+def test_a_story_outside_the_window_is_not_released(corpus):
+    april = timezone.make_aware(dt.datetime(2026, 4, 2))
+    _article(corpus, "w1", "in_review", metadata=HELD_AT_ENRICHMENT, published=april)
+    _decide("extraction", "w1", "restore", at=DEC)
+    _article(corpus, "w2", "paused", published=april)
+    _decide("extraction", "w2", "reject", after="paused", wrote=GARBAGE)
+    plan = _release()
+    assert _changes(plan, "w1") == set()
+    assert _changes(plan, "cl-w2") == set()
+
+
+def test_another_datasets_story_is_not_released(corpus):
+    from explorer.models import Article, Dataset
+
+    Dataset.objects.create(id="d2", slug="wa", label="Washington")
+    _article(corpus, "w3", "in_review", metadata=HELD_AT_ENRICHMENT)
+    Article.objects.filter(pk="w3").update(dataset_id="d2")
+    _decide("extraction", "w3", "restore", at=DEC)
+    assert _changes(_release(), "w3") == set()
