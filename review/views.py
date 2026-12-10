@@ -200,6 +200,42 @@ def audit_log(request):
 
 
 @requires_admin
+def nightly_reconciliation(request):
+    """What the nightly run is responsible for, row by row.
+
+    A row is one dataset and a range of story dates (`NightlyReconciliation`).
+    A person freezes a row here, or puts it back to Active; everything else
+    on it is written by the run.
+    """
+    from review import nightly
+    from review.models import NightlyReconciliation as Row
+
+    if request.method == "POST":
+        row = get_object_or_404(Row, pk=request.POST.get("row"))
+        try:
+            nightly.set_state(
+                row,
+                request.POST.get("state", ""),
+                request.user,
+                reason=request.POST.get("reason", ""),
+            )
+        except nightly.Refused as e:
+            messages.error(request, str(e))
+        return redirect("review:nightly_reconciliation")
+
+    today = timezone.localdate()
+    rows = list(Row.objects.all())
+    for row in rows:
+        row.is_stuck = row.stuck(today)
+        row.collecting = row.collecting_until >= today
+    return render(
+        request,
+        "review/nightly_reconciliation.html",
+        {"rows": rows, "quiet_nights": Row.QUIET_NIGHTS, "Row": Row},
+    )
+
+
+@requires_admin
 def audit_entry(request, entry_id):
     """One entry, with what it changed and what reverting it would do.
 

@@ -428,3 +428,101 @@ from review.geography_icr import (  # noqa: E402,F401  (discovery)
     GeographyClaim,
     GeographyDecision,
 )
+
+
+class NightlyReconciliation(models.Model):
+    """One dataset and a range of story dates the nightly check watches.
+
+    The nightly run used to have no statement of what it was responsible
+    for. Its rules followed review decisions wherever they were, and
+    nothing asked the question a decision does not raise: is every story
+    in this collection finished, and if not, who has it. On 2026-12-10
+    eleven Mizzou March stories were found at `labeled` with no label and
+    no work item; every sweep had passed over them.
+
+    A row is that statement. While it is Active the nightly run, for the
+    row's dataset and story dates only:
+
+      * releases stories a person ruled on that an older rule left parked
+        (`reconcile.RELEASE_RULES`), and
+      * checks that every story not at a final status is somebody's
+        (`review/nightly.py`), giving a work item to one that is not.
+
+    WHERE A ROW COMES FROM
+    ----------------------
+    Switching a dataset's collection on (datasets/views.py) opens one,
+    starting seven days before that day because discovery looks back
+    seven days. Switching it off, or the planned end passing, ends it. A
+    collection made before the switch existed has no such event, so
+    `add_reconciliation_window` adds its row by hand.
+
+    HOW IT ENDS
+    -----------
+    Complete after three nights with nothing open, once collection has
+    ended. A later ruling on one of its stories reopens it. Frozen is a
+    person's: the nightly run never acts in a frozen row.
+    """
+
+    ACTIVE = "active"
+    COMPLETE = "complete"
+    FROZEN = "frozen"
+    STATES = [(s, s.capitalize()) for s in (ACTIVE, COMPLETE, FROZEN)]
+
+    SWITCH = "switch"
+    BY_HAND = "by_hand"
+    OPENED_BY = [(SWITCH, "Collection switched on"), (BY_HAND, "Added by hand")]
+
+    #: Nights with nothing open, after collection has ended, before the row
+    #: is Complete.
+    QUIET_NIGHTS = 3
+    #: Days after collection ended at which a row still open is called stuck.
+    STUCK_AFTER_DAYS = 30
+
+    dataset_slug = models.TextField(db_index=True)
+    #: Story dates, both included.
+    stories_from = models.DateField()
+    stories_until = models.DateField()
+    #: The last day collection runs. In the past for a row added by hand.
+    collecting_until = models.DateField()
+    state = models.CharField(max_length=10, choices=STATES, default=ACTIVE)
+    opened_by = models.CharField(max_length=10, choices=OPENED_BY)
+
+    #: Stories not at a final status, as of the last run.
+    open_count = models.IntegerField(null=True)
+    #: Of those, how many were nobody's when the last run looked.
+    dead_ends = models.IntegerField(null=True)
+    zero_nights = models.IntegerField(default=0)
+    last_run_at = models.DateTimeField(null=True)
+    last_run_ok = models.BooleanField(null=True)
+    last_run_note = models.TextField(blank=True, default="")
+    completed_at = models.DateTimeField(null=True)
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["dataset_slug", "-stories_from"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(stories_from__lte=models.F("stories_until")),
+                name="reconciliation_starts_before_it_ends",
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.dataset_slug} {self.stories_from}..{self.stories_until} "
+            f"({self.state})"
+        )
+
+    def stuck(self, today):
+        """Still open thirty days after collection ended."""
+        import datetime as dt
+
+        return (
+            self.state == self.ACTIVE
+            and bool(self.open_count)
+            and today > self.collecting_until + dt.timedelta(days=self.STUCK_AFTER_DAYS)
+        )

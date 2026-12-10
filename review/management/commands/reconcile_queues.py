@@ -7,8 +7,9 @@ it is a command that gets run once and then distrusted.
 """
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import DatabaseError
 
-from review import reconcile
+from review import nightly, reconcile
 
 
 class Command(BaseCommand):
@@ -78,7 +79,70 @@ class Command(BaseCommand):
         if options["apply"]:
             actor = self._actor(options.get("actor"))
 
-        plan = reconcile.build_plan(release=self._window(options))
+        # The rows this run is responsible for (Admin, Nightly
+        # reconciliation). A failure anywhere below is written on each of
+        # them, so a row never shows last night's clean result for a run
+        # that did not finish.
+        rows = nightly.active_rows()
+        try:
+            self._run(options, actor, rows)
+        except DatabaseError as e:
+            if actor is not None:
+                nightly.record_failure(rows, f"the run failed: {e}")
+            raise CommandError(f"The run failed and wrote nothing further: {e}") from e
+
+    def _run(self, options, actor, rows):
+        if actor is not None:
+            for slug in nightly.switch_off_where_the_end_passed(actor):
+                self.stdout.write(f"{slug}: planned end passed, collection off")
+            for row in nightly.reopen_on_a_new_ruling(actor):
+                self.stdout.write(f"reopened: {row}")
+            rows = nightly.active_rows()
+
+        windows = {row.pk: nightly.window_of(row) for row in rows}
+        plan = reconcile.build_plan(
+            release=self._window(options),
+            windows=[w for w in windows.values() if w is not None],
+        )
+        self._reconcile(options, actor, plan)
+        self._check_the_rows(options, actor, rows, windows, plan)
+
+    def _check_the_rows(self, options, actor, rows, windows, plan):
+        """The dead-end check, for each Active row and nothing else."""
+        if not rows:
+            return
+        spoken_for = frozenset(
+            c.pk for c in [*plan.changes, *plan.repairs] if c.model == "article"
+        )
+        results = []
+        self.stdout.write("")
+        self.stdout.write("Nightly reconciliation:")
+        for row in rows:
+            window = windows[row.pk]
+            if window is None:
+                self.stdout.write(f"  {row}: its dataset no longer exists; skipped")
+                if actor is not None:
+                    nightly.record_failure([row], "its dataset no longer exists")
+                continue
+            found = nightly.check(window, spoken_for)
+            results.append((row, found))
+            self.stdout.write(
+                f"  {row}: {found.open} open, {found.dead_ends} with nobody"
+                + (f" ({nightly.note_of(found)})" if nightly.note_of(found) else "")
+            )
+            for article_id, status, why in found.reported[:20]:
+                self.stdout.write(f"      {article_id}  {status}: {why}")
+            if len(found.reported) > 20:
+                self.stdout.write(f"      ... and {len(found.reported) - 20} more")
+        if actor is None:
+            return
+        asked = nightly.apply([found for _, found in results], actor)
+        for row, found in results:
+            nightly.record(row, found, actor, note=nightly.note_of(found))
+        if asked:
+            self.stdout.write(self.style.SUCCESS(f"{asked} work items written"))
+
+    def _reconcile(self, options, actor, plan):
 
         # A plan of rework rows alone is work (plan item V3): a disposition
         # that owes a stage and moves nothing is a repair, and returning here

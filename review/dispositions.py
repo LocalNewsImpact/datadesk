@@ -322,6 +322,11 @@ FETCH_VERBS = (FETCH_AGAIN, FETCH_LOGGED_IN)
 #: three (`src/enrichment/hold.py` STORY_RULINGS).
 STORY_RULINGS = (RESTORE, *FETCH_VERBS)
 
+#: The claims that say "this is not a story". A person who rejects one has
+#: ruled the record a story, in the same sense as the verbs above (the
+#: crawler's `src/enrichment/hold.py` NOT_A_STORY_CLAIMS, since #799).
+NOT_A_STORY_CLAIMS = frozenset({"not_article", "not_news_gate", "boilerplate_dump"})
+
 #: The link status extraction reads for a rewound link, and the note it reads
 #: beside it (MizzouNewsCrawler src/pipeline/refetch.py: REFETCH, `mark`).
 #: The article keeps its id, labels and history; extraction replaces its body

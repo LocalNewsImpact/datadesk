@@ -378,6 +378,14 @@ SECTION_GROUPS = (
                 ),
             },
             {
+                "url": "review:nightly_reconciliation",
+                "label": "Nightly reconciliation",
+                "note": (
+                    "Which datasets and story dates the nightly run checks, "
+                    "and what is still open in each."
+                ),
+            },
+            {
                 "url": "review:audit_log",
                 "label": "Audit log",
                 "note": "Every mutating action, append-only, before and after.",
