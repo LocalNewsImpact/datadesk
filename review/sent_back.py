@@ -13,8 +13,12 @@ This is a list to watch, not a queue: nothing here is decided. A row is
 not serve it (its publisher is paused, or needs a login nobody stored),
 and "done" with the outcome the crawler wrote.
 
-Scoped like every review page: the datasets this person may write, the
-dataset and dates in the bar (dated by when the story was sent back).
+Scoped like every review page: the datasets this person may write, and the
+dataset and dates in the bar. DATED BY THE STORY, as every story page is
+(decided 2026-12-09): its publish date, its capture date where it has none,
+and a link that has no story yet by when it was found. First dated by when
+the story was sent back, which emptied the page for "Mizzou, March 2026":
+every March story was sent back in December.
 """
 
 from __future__ import annotations
@@ -69,37 +73,55 @@ def _dataset_ids(user, chosen_slug):
     return list(qs.values_list("id", flat=True))
 
 
+def _story_dated(start, end):
+    """An article in the bar's dates: publish date, or capture date where it
+    has none -- the extraction queue's rule, in its index-friendly shape."""
+    from review.queue import _dated_before, _dated_on_or_after, _dated_within
+
+    if start is not None and end is not None:
+        return _dated_within(start, end)
+    if start is not None:
+        return _dated_on_or_after(start)
+    if end is not None:
+        return _dated_before(end)
+    return Q()
+
+
 def rows_for(user, selected):
     """The rework rows this person may see, newest first, with their records.
 
-    Scoped through the record's own dataset (an article's, or a link's) by a
-    correlated EXISTS, the form `explorer.processing.rework` measured at 31 ms
-    against production where an IN subquery took 40 seconds.
+    Scoped through the record itself by a correlated EXISTS, the form
+    `explorer.processing.rework` measured at 31 ms against production where
+    an IN subquery took 40 seconds: an article row by its article, a link
+    row by the story the link holds, or -- no story yet -- by the link.
     """
     rows = PipelineRework.objects.all()
     ids = _dataset_ids(user, selected.dataset)
-    if ids is not None:
-        rows = rows.filter(
-            Q(record_type="article")
-            & Q(
-                Exists(
-                    Article.objects.filter(id=OuterRef("record_id"), dataset_id__in=ids)
-                )
-            )
-            | Q(record_type="candidate_link")
-            & Q(
-                Exists(
-                    CandidateLink.objects.filter(
-                        id=OuterRef("record_id"), dataset_id__in=ids
-                    )
-                )
-            )
-        )
     start, end = selected.bounds()
+    if ids is None and start is None and end is None:
+        return rows.order_by("-requested_at")
+
+    dated = _story_dated(start, end)
+    articles = Article.objects.filter(dated)
+    links = CandidateLink.objects.filter(
+        ~Exists(Article.objects.filter(candidate_link_id=OuterRef("id")))
+    )
+    if ids is not None:
+        articles = articles.filter(dataset_id__in=ids)
+        links = links.filter(dataset_id__in=ids)
     if start is not None:
-        rows = rows.filter(requested_at__gte=start)
+        links = links.filter(discovered_at__gte=start)
     if end is not None:
-        rows = rows.filter(requested_at__lt=end)
+        links = links.filter(discovered_at__lt=end)
+
+    rows = rows.filter(
+        Q(record_type="article") & Q(Exists(articles.filter(id=OuterRef("record_id"))))
+        | Q(record_type="candidate_link")
+        & (
+            Q(Exists(articles.filter(candidate_link_id=OuterRef("record_id"))))
+            | Q(Exists(links.filter(id=OuterRef("record_id"))))
+        )
+    )
     return rows.order_by("-requested_at")
 
 
@@ -202,13 +224,27 @@ def _describe(rows):
 
 
 def listed(user, selected):
-    """{waiting: [...], done: [...]} for the page: every open row, and the
-    most recent finished ones."""
+    """{gave_up, open, done} for the page: every open row, every row that
+    gave up and nobody has retried or cancelled, and the most recent
+    finished ones.
+
+    Gave up is drawn on its own, never from the capped finished list: a
+    person has something to do with each of those rows, and six Mizzou
+    March rows that gave up on Dec 6-7 sat behind 680 newer finished rows
+    and were listed nowhere.
+    """
     rows = rows_for(user, selected)
     open_rows = list(rows.filter(done_at__isnull=True))
-    finished = rows.filter(done_at__isnull=False).order_by("-done_at")
+    gave_up_rows = list(
+        rows.filter(done_at__isnull=False, outcome=ABANDONED).order_by("-done_at")
+    )
+    finished = (
+        rows.filter(done_at__isnull=False)
+        .exclude(outcome=ABANDONED)
+        .order_by("-done_at")
+    )
     done_rows = list(finished[:DONE_SHOWN])
-    described = _describe(open_rows + done_rows)
+    described = _describe(open_rows + gave_up_rows + done_rows)
     return {
         "gave_up": [d for d in described if d["state"] == GAVE_UP],
         "open": [d for d in described if d["state"] in (WAITING, STUCK)],

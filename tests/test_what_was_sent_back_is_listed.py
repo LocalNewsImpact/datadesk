@@ -202,6 +202,76 @@ def test_an_action_needs_a_reason(client, corpus):
     assert row.outcome == "failed_max_attempts"
 
 
+def test_a_gave_up_row_is_listed_however_much_has_finished_since(
+    client, corpus, monkeypatch
+):
+    """Six Mizzou March rows gave up behind 680 newer finished rows and
+    the page listed them nowhere: Gave up came from the capped list."""
+    from review import sent_back
+
+    monkeypatch.setattr(sent_back, "DONE_SHOWN", 1)
+    _login(client)
+    _gave_up(corpus, "mo", 30)
+    _sent(corpus, "mo", 31, done=True)
+    _sent(corpus, "mo", 32, done=True)
+    page = client.get("/review/sent-back/")
+    assert [i["title"] for i in page.context["gave_up"]] == ["Story mo 30"]
+
+
+# --- dated by the story, as every story page is ----------------------------
+
+
+def _march(client):
+    client.post(
+        "/scope/",
+        {
+            "dataset": "mo",
+            "days": "custom",
+            "since": "2026-03-01",
+            "until": "2026-03-31",
+            "next": "/",
+        },
+    )
+
+
+def test_a_march_story_sent_back_in_december_is_under_march(client, corpus):
+    """Dated by when it was sent back, "Mizzou, March 2026" showed nothing:
+    every March story was sent back in December."""
+    _login(client)
+    row = _sent(corpus, "mo", 40)
+    _sent(corpus, "mo", 41)
+    Article.objects.filter(candidate_link_id=row.record_id).update(
+        publish_date="2026-03-15T12:00:00Z"
+    )
+    _march(client)
+    page = client.get("/review/sent-back/")
+    assert [i["title"] for i in page.context["open"]] == ["Story mo 40"]
+    assert client.get("/review/counts/").json()["review:sent_back"] == 1
+
+
+def test_a_link_with_no_story_yet_is_dated_by_when_it_was_found(client, corpus):
+    _login(client)
+    dataset, source = corpus["mo"]
+    link = CandidateLink.objects.create(
+        id="cl-mo-found",
+        url="https://mo.example/found",
+        source=source,
+        dataset_id=dataset.id,
+        status="article",
+        discovered_at="2026-03-10T12:00:00Z",
+    )
+    PipelineRework.objects.create(
+        record_type="candidate_link",
+        record_id=link.id,
+        stage="extract",
+        reason="review: fetch",
+        requested_by="chair@localnewsimpact.org",
+    )
+    _march(client)
+    page = client.get("/review/sent-back/")
+    assert [i["url"] for i in page.context["open"]] == ["https://mo.example/found"]
+
+
 def test_another_datasets_row_cannot_be_touched(client, corpus):
     row = _gave_up(corpus, "il", 26)
     _login(client, scope="mo")
