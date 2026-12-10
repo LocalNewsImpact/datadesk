@@ -611,7 +611,13 @@ class PipelineRework(CrawlerModel):
     #: How many times housekeeping has tried it. Written by the crawler,
     #: read here: at `review.sent_back.MAX_TRIES` the crawler closes the row
     #: as given up (`failed_max_attempts`).
-    attempts = models.IntegerField(null=True)
+    #:
+    #: default=0, as the column is: `attempts integer NOT NULL DEFAULT 0`.
+    #: Declared `null=True`, every row this console wrote sent an explicit
+    #: NULL past the column default, and Postgres refused it -- the nightly
+    #: reconcile failed on its first rework row (2026-12-10 02:30 UTC), and
+    #: so would every review decision that sends a story back.
+    attempts = models.IntegerField(default=0)
 
     class Meta(CrawlerModel.Meta):
         db_table = "pipeline_rework"
