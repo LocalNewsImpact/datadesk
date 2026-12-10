@@ -1506,6 +1506,10 @@ def _answered_with(qs, verb):
     return qs.filter(id__in=list(answered))
 
 
+#: The status of a ruled story that enrichment then declined.
+RULED_STORY_ENDED_AT = "enrichment_skipped"
+
+
 def _without_answered(qs):
     """Drop rows a decision has already settled.
 
@@ -1526,13 +1530,30 @@ def _without_answered(qs):
     """
     from collections import defaultdict
 
+    from review.dispositions import STORY_RULINGS
     from review.models import ReviewDecision
 
     settled = defaultdict(list)
     rows = ReviewDecision.objects.filter(subject_type="article").values_list(
-        "subject_id", "claim", "after"
+        "subject_id", "claim", "after", "verb"
     )
-    for article_id, claim, after in rows:
+    for article_id, claim, after, verb in rows:
+        # A person ruled this a story, and it was then exported
+        # unenriched. That is where the ruling ended, not a new question.
+        #
+        # 2026-12-10: "Community care for local students" was held as
+        # not-news; a reviewer chose "fetch again, logged in"; the page
+        # came back the same 782-character teaser; enrichment exported it
+        # unenriched as a paywall stub. `enrichment_skipped` was neither
+        # the claim answered nor the status the ruling wrote, so the pair
+        # rule below read it as a new question and the story returned to
+        # the queue with its own ruling printed on the row.
+        #
+        # It is not a new question. `enrichment_skipped` is final
+        # (lnic_contracts.pipeline_status), and no gate asks "is it a
+        # story" again of one a person has ruled on.
+        if verb in STORY_RULINGS:
+            settled[RULED_STORY_ENDED_AT].append(article_id)
         # The claim the decision answered.
         if claim:
             settled[claim].append(article_id)

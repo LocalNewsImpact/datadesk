@@ -317,6 +317,11 @@ FETCH_AGAIN = "fetch_again"
 FETCH_LOGGED_IN = "fetch_logged_in"
 FETCH_VERBS = (FETCH_AGAIN, FETCH_LOGGED_IN)
 
+#: The verbs by which a person says "this is a story": put it back, or
+#: fetch it again because the capture is wrong. The crawler reads the same
+#: three (`src/enrichment/hold.py` STORY_RULINGS).
+STORY_RULINGS = (RESTORE, *FETCH_VERBS)
+
 #: The link status extraction reads for a rewound link, and the note it reads
 #: beside it (MizzouNewsCrawler src/pipeline/refetch.py: REFETCH, `mark`).
 #: The article keeps its id, labels and history; extraction replaces its body

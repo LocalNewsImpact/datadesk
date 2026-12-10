@@ -47,6 +47,7 @@ FETCHABLE_LINK = "article"
 #: A link rewound for another fetch. Extraction serves it and writes the
 #: status the new capture earns; nothing here moves it.
 from review.dispositions import PIPELINE_REWINDS  # noqa: E402
+from review.dispositions import STORY_RULINGS  # noqa: E402
 from review.dispositions import REFETCH_LINK_STATUS as REFETCH_LINK  # noqa: E402
 
 #: What classification selects (`analyze` defaults to
@@ -861,12 +862,6 @@ def plan_work_a_disposition_still_owes(plan):
             f"review: {verb}, waiting for {stage}",
             stage=stage,
         )
-
-
-#: The verbs by which a person says "this is a story": put it back, or
-#: fetch it again because the capture is wrong. The crawler reads the same
-#: three (`src/enrichment/hold.py` STORY_RULINGS).
-STORY_RULINGS = ("restore", "fetch_again", "fetch_logged_in")
 
 
 @dataclass(frozen=True)
