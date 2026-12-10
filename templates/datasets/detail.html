@@ -39,14 +39,20 @@
       <label>Default state
         <input type="text" name="default_state" value="{{ default_state }}" maxlength="2" placeholder="MO" style="width:4rem">
       </label>
-      <label class="checkbox">Cron enabled
+      <label class="checkbox">Collection on
         <input type="checkbox" name="cron_enabled" value="1" {% if dataset.cron_enabled %}checked{% endif %}>
+      </label>
+      <label>Collect until
+        <input type="date" name="collect_until">
       </label>
       <label>Reason <input type="text" name="reason"></label>
       <button type="submit">Save</button>
     </div>
-    <p class="notice">Cron controls whether automated discovery and
-    extraction include this dataset when crons resume.</p>
+    <p class="notice">Switching collection on needs the day it ends, and
+    adds this dataset to <a href="{% url 'review:nightly_reconciliation' %}">Nightly
+    reconciliation</a> from seven days before today until that day.
+    Switching it off ends that row today. No scheduled run reads this
+    switch yet.</p>
   </form>
 
   <h2>Sources ({{ memberships|length }})</h2>

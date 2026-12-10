@@ -37,4 +37,4 @@ numpy>=2.2
 # The release tarball rather than git+https, for the same reason the
 # crawler uses it: no build stage needs git to install a tarball, and one
 # of these two images does not have git.
-lnic-contracts @ https://github.com/LocalNewsImpact/lnic-contracts/archive/refs/tags/v0.17.0.tar.gz
+lnic-contracts @ https://github.com/LocalNewsImpact/lnic-contracts/archive/refs/tags/v0.19.0.tar.gz

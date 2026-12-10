@@ -82,6 +82,11 @@ urlpatterns = [
     path("paywalls/", views.paywalls, name="paywalls"),
     path("schema/", views.schema, name="schema"),
     path("audit/", views.audit_log, name="audit_log"),
+    path(
+        "nightly-reconciliation/",
+        views.nightly_reconciliation,
+        name="nightly_reconciliation",
+    ),
     path("audit/<int:entry_id>/", views.audit_entry, name="audit_entry"),
     path("audit/<int:entry_id>/revert/", views.revert_entry, name="revert"),
 ]

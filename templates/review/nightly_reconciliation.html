@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Nightly reconciliation — Datadesk{% endblock %}
+
+{% block content %}
+<section class="card card-wide">
+  <h1>Nightly reconciliation</h1>
+  <p class="notice">Each row is one dataset and a range of story dates.
+  Every night, for each Active row, the run checks that every story not
+  at a final status has a work item, is in a review queue, or is waiting
+  on a paused publisher. A story with none of those is given a work item,
+  or listed for a person. A row is Complete after {{ quiet_nights }}
+  nights with nothing open once collection has ended. The run never acts
+  in a Frozen row.</p>
+  <table class="grid">
+    <thead>
+      <tr>
+        <th scope="col">Dataset</th>
+        <th scope="col">Story dates</th>
+        <th scope="col">Collecting until</th>
+        <th scope="col">State</th>
+        <th scope="col" class="count">Open</th>
+        <th scope="col" class="count">With nobody</th>
+        <th scope="col" class="count">Quiet nights</th>
+        <th scope="col">Last run</th>
+        <th scope="col"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.dataset_slug }}</td>
+        <td class="nowrap">{{ row.stories_from|date:"Y-m-d" }} to {{ row.stories_until|date:"Y-m-d" }}</td>
+        <td class="nowrap">{{ row.collecting_until|date:"Y-m-d" }}{% if row.collecting %} <span class="notice">collecting</span>{% endif %}</td>
+        <td>{{ row.get_state_display }}{% if row.is_stuck %} <span class="notice">stuck</span>{% endif %}</td>
+        <td class="count">{{ row.open_count|default_if_none:"—" }}</td>
+        <td class="count">{{ row.dead_ends|default_if_none:"—" }}</td>
+        <td class="count">{{ row.zero_nights }}</td>
+        <td>{% if row.last_run_at %}{{ row.last_run_at|date:"Y-m-d H:i" }}{% if row.last_run_ok is False %} <strong>failed</strong>{% endif %}{% if row.last_run_note %}<br><span class="notice">{{ row.last_run_note }}</span>{% endif %}{% else %}Not yet run{% endif %}</td>
+        <td>
+          {% if row.state != Row.COMPLETE %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="row" value="{{ row.pk }}">
+            {% if row.state == Row.FROZEN %}
+            <input type="hidden" name="state" value="{{ Row.ACTIVE }}">
+            <button type="submit">Make active</button>
+            {% else %}
+            <input type="hidden" name="state" value="{{ Row.FROZEN }}">
+            <button type="submit">Freeze</button>
+            {% endif %}
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9">No rows. Switching a dataset's collection on adds one.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -5,9 +5,11 @@ enforce the invariants learned this cycle — gazetteer-validated cities,
 membership consequences surfaced, profile schema validation with the
 version-bump contract."""
 
+import datetime as dt
 import json
 import uuid
 
+from django.db import transaction
 from django.db.models import Count, Max
 from django.http import Http404
 from django.shortcuts import redirect, render
@@ -36,6 +38,7 @@ from datasets.profiles import (
     validate_profile,
 )
 from explorer.models import Dataset, DatasetSource, Gazetteer, Source
+from review import nightly
 from review.services import (
     audited_create,
     audited_delete,
@@ -113,6 +116,27 @@ def _get_dataset(user, slug, privilege=READ):
     return dataset
 
 
+def _save_fields(request, dataset, new_meta, cron_enabled):
+    audited_update(
+        request.user,
+        [dataset],
+        {
+            "name": request.POST.get("name", "").strip() or None,
+            "description": request.POST.get("description", "").strip() or None,
+            "cron_enabled": cron_enabled,
+            "meta": new_meta,
+            # Attribution for anything published from this dataset. Blank
+            # stores null rather than "", so "nobody has said" and
+            # "somebody said nothing" are the same state and a published
+            # page can test one thing to decide whether to credit anybody.
+            "owner_name": request.POST.get("owner_name", "").strip() or None,
+            "owner_email": request.POST.get("owner_email", "").strip() or None,
+        },
+        action="dataset:edit",
+        reason=request.POST.get("reason", ""),
+    )
+
+
 @requires(CREATE)
 def dataset_detail(request, slug):
     dataset = _get_dataset(request.user, slug, CREATE)
@@ -128,25 +152,36 @@ def dataset_detail(request, slug):
                 new_meta["default_state"] = default_state
             else:
                 new_meta.pop("default_state", None)
-            audited_update(
-                request.user,
-                [dataset],
-                {
-                    "name": request.POST.get("name", "").strip() or None,
-                    "description": request.POST.get("description", "").strip() or None,
-                    "cron_enabled": request.POST.get("cron_enabled") == "1",
-                    "meta": new_meta,
-                    # Attribution for anything published from this
-                    # dataset. Blank stores null rather than "", so
-                    # "nobody has said" and "somebody said nothing" are
-                    # the same state and a published page can test one
-                    # thing to decide whether to credit anybody.
-                    "owner_name": request.POST.get("owner_name", "").strip() or None,
-                    "owner_email": request.POST.get("owner_email", "").strip() or None,
-                },
-                action="dataset:edit",
-                reason=request.POST.get("reason", ""),
-            )
+            # THE SWITCH. Turning collection on opens the dataset's row in
+            # Nightly reconciliation, and needs the day collection ends:
+            # nothing is left running with no end. Both or neither -- the
+            # row is written inside this transaction, so a refused dataset
+            # write below takes the row back with it.
+            wants_on = request.POST.get("cron_enabled") == "1"
+            switching_on = wants_on and not dataset.cron_enabled
+            switching_off = dataset.cron_enabled and not wants_on
+            until = None
+            if switching_on:
+                try:
+                    until = dt.date.fromisoformat(
+                        request.POST.get("collect_until", "").strip()
+                    )
+                except ValueError:
+                    request.session["datasets_error"] = (
+                        "Collection needs an end date (YYYY-MM-DD) before it "
+                        "is switched on. Nothing was saved."
+                    )
+                    return redirect("datasets:detail", slug)
+            with transaction.atomic():
+                if switching_on:
+                    try:
+                        nightly.open_for_switch(dataset, until, request.user)
+                    except nightly.Refused as exc:
+                        request.session["datasets_error"] = f"{exc} Nothing was saved."
+                        return redirect("datasets:detail", slug)
+                _save_fields(request, dataset, new_meta, wants_on)
+                if switching_off:
+                    nightly.close_for_switch(dataset, request.user)
         elif form == "profile":
             try:
                 profile = json.loads(request.POST.get("profile", ""))

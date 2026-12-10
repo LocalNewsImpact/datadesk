@@ -46,6 +46,7 @@ FETCHABLE_LINK = "article"
 
 #: A link rewound for another fetch. Extraction serves it and writes the
 #: status the new capture earns; nothing here moves it.
+from review.dispositions import NOT_A_STORY_CLAIMS  # noqa: E402
 from review.dispositions import PIPELINE_REWINDS  # noqa: E402
 from review.dispositions import STORY_RULINGS  # noqa: E402
 from review.dispositions import REFETCH_LINK_STATUS as REFETCH_LINK  # noqa: E402
@@ -908,10 +909,21 @@ def plan_release_a_story_the_gate_held(plan, window):
 
     from explorer.models import Article
 
+    # A rejected not-a-story claim is the same ruling said the other way
+    # round: "Notice of Election - April 2026" was held as not-news, the
+    # claim was rejected, and the gate held it again (2026-12-10).
+    # Only where the rejection handed the record back to the pipeline: a
+    # reviewer who rejects the claim and says "wire" has ruled it wire,
+    # and `plan_rejected_in_extraction` keeps that.
     ruled = {
         row.subject_id: row.verb
         for row in _decisions("extraction")
         if row.verb in STORY_RULINGS
+        or (
+            row.verb == "reject"
+            and row.claim in NOT_A_STORY_CLAIMS
+            and _status_decided(row) in BACK_INTO_THE_PIPELINE
+        )
     }
     if not ruled:
         return
@@ -1013,24 +1025,31 @@ RULES = (
 )
 
 
-#: Run only for a named dataset and window (`Window`), never nightly.
+#: Run only for a named dataset and window (`Window`): the Active rows of
+#: Nightly Reconciliation, or the one named on the command line. Never for
+#: the whole corpus.
 RELEASE_RULES = (
     plan_release_a_story_the_gate_held,
     plan_fetch_a_bad_capture,
 )
 
 
-def build_plan(release=None):
+def build_plan(release=None, windows=()):
     """What a run would do, without doing any of it.
 
     `release`, a `Window`, adds `RELEASE_RULES` for that dataset and window.
+    `windows` are the Active rows of Nightly Reconciliation
+    (review/nightly.py): the same rules, for each. Two windows that overlap
+    propose the same move twice, and the plan resolves it to one.
     """
     plan = Plan()
     for rule in RULES:
         rule(plan)
-    if release is not None:
+    for window in [release, *windows]:
+        if window is None:
+            continue
         for rule in RELEASE_RULES:
-            rule(plan, release)
+            rule(plan, window)
     return plan.resolve()
 
 
