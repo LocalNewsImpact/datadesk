@@ -53,6 +53,16 @@ STAGE_WORDS = {
     "enrich": "Enrich",
 }
 
+#: Crawler outcomes said the way a reader says them. Anything else is shown
+#: as the crawler wrote it.
+OUTCOME_WORDS = {
+    # Rule, 2026-12-09: a re-fetch that got nothing better keeps the story's
+    # prior status and ends the manual review -- "we need that
+    # discontinuation noted in the send back queue". The crawler closes the
+    # row with this outcome (MizzouNewsCrawler src/pipeline/refetch.py).
+    "no_improvement": "Re-fetched, no better: kept as it was",
+}
+
 #: How many finished rows are listed below the waiting ones.
 DONE_SHOWN = 200
 
@@ -196,7 +206,7 @@ def _describe(rows):
         if row.done_at is not None and row.outcome == ABANDONED:
             state, why = GAVE_UP, f"gave up after {MAX_TRIES} tries"
         elif row.done_at is not None:
-            state, why = DONE, row.outcome or ""
+            state, why = DONE, OUTCOME_WORDS.get(row.outcome, row.outcome or "")
         elif row.record_type == "candidate_link" and (
             source is None or source.id in unserved
         ):

@@ -1001,8 +1001,15 @@ def record(
     # `stub_is_final`.
     stub_to_fetch = said == PAYWALL_TYPE and not stub_is_final(article)
 
+    # A garbage body is a capture to fetch again too (rule: a bad-capture
+    # ruling means a re-fetch). It used to park the story at `paused` and
+    # ask for nothing; twelve Mizzou March stories sat there from September
+    # to December. The story is still parked -- its garbage body is not
+    # classified or exported -- until the fetch brings a better one.
+    fetch_bad_capture = bad_capture and can_fetch_again(article)
+
     refetch_note = None
-    if decision in FETCH_VERBS or stub_to_fetch:
+    if decision in FETCH_VERBS or stub_to_fetch or fetch_bad_capture:
         refetch_note = _ask_for_the_page_again(
             article,
             user=user,

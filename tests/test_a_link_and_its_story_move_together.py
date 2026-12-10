@@ -105,14 +105,19 @@ def test_a_link_stays_with_a_story_the_extraction_queue_answered_later(corpus):
     assert ("cl-a1", "article") not in [(c.pk, c.after) for c in plan.changes]
 
 
-def test_a_link_with_no_later_answer_still_follows_the_ruling(corpus):
+def test_a_link_with_a_story_is_left_to_the_crawler_even_with_no_later_answer(
+    corpus,
+):
+    """A link with a story takes its status from the story: the crawler's
+    repair-link-status sets it each run. Moving it here as well flipped 198
+    Mizzou links back and forth on 2026-12-09."""
     _article(corpus, "a2", "labeled", link_status="extracted", text=BODY)
     _decide("discovery", "candidate_link", "cl-a2", "story", LATER, value="news")
     _decide("extraction", "article", "a2", "restore", EARLY)
 
     plan = reconcile.build_plan()
 
-    assert ("cl-a2", "article") in [(c.pk, c.after) for c in plan.changes]
+    assert "cl-a2" not in [c.pk for c in plan.changes]
 
 
 # --- B9 -----------------------------------------------------------------------
