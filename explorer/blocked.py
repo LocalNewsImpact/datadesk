@@ -42,7 +42,55 @@ WAITING = "waiting"
 #: one of them is wrong and any count drawn from the wrong one is too.
 INCONSISTENT = "inconsistent"
 
-#: (group, label, why it matters, SQL) -- one row of the report each.
+#: How each kind of record is reached, dated and given a dataset.
+#:
+#: BY DATASET AND DAY, so the page can answer for the bar's selection
+#: (explorer/scope.py) without counting again: every check is stored as
+#: cells of (dataset, day, count), and the page adds up the cells it is
+#: asked about. A record's dataset is its own where it has one and its
+#: link's otherwise -- the crawler leaves `dataset_id` empty on most
+#: telemetry. Its day is the one every page uses: a story's publish date,
+#: or when it was created where it has none; a link's discovery date for
+#: everything that is about a link (a link never fetched has no other).
+KINDS = {
+    "link": {
+        "from": "candidate_links cl LEFT JOIN sources so ON so.id = cl.source_id",
+        "dataset": "cl.dataset_id",
+        "day": "cl.discovered_at::date",
+        "publisher": "coalesce(so.canonical_name, so.host, cl.source)",
+    },
+    "article": {
+        "from": (
+            "articles a LEFT JOIN candidate_links cl ON cl.id = a.candidate_link_id "
+            "LEFT JOIN sources so ON so.id = cl.source_id"
+        ),
+        "dataset": "coalesce(a.dataset_id, cl.dataset_id)",
+        "day": "coalesce(a.publish_date, a.created_at)::date",
+        "publisher": "coalesce(so.canonical_name, so.host)",
+    },
+    "telemetry": {
+        "from": (
+            "extraction_telemetry_v2 t "
+            "LEFT JOIN candidate_links cl ON cl.id = t.candidate_link_id "
+            "LEFT JOIN sources so ON so.id = cl.source_id"
+        ),
+        "dataset": "coalesce(t.dataset_id, cl.dataset_id)",
+        "day": "coalesce(cl.discovered_at, t.created_at)::date",
+        "publisher": "coalesce(so.canonical_name, so.host, t.publisher)",
+    },
+    "rework": {
+        "from": (
+            "pipeline_rework r JOIN candidate_links cl ON cl.id = r.record_id "
+            "LEFT JOIN sources so ON so.id = cl.source_id"
+        ),
+        "dataset": "cl.dataset_id",
+        "day": "cl.discovered_at::date",
+        "publisher": "coalesce(so.canonical_name, so.host, cl.source)",
+    },
+}
+
+#: (group, label, why it matters, kind, WHERE, what is counted, joins) --
+#: one row of the report each.
 #:
 #: Written as SQL rather than through the unmanaged models because most
 #: of these are candidate-link facts and telemetry, which the explorer's
@@ -55,239 +103,331 @@ CHECKS = (
         "Paused after repeated 403s",
         "The site refused often enough that the crawler stopped asking, "
         "and nothing was ever fetched.",
-        "SELECT count(*) FROM candidate_links cl "
-        "WHERE cl.status = 'paused' AND cl.error_message LIKE '%%403%%' "
-        "AND NOT EXISTS "
-        "(SELECT 1 FROM articles a WHERE a.candidate_link_id = cl.id)",
+        "link",
+        "cl.status = 'paused' AND cl.error_message LIKE '%%403%%' "
+        "AND NOT EXISTS (SELECT 1 FROM articles x WHERE x.candidate_link_id = cl.id)",
+        "count(*)",
+        "",
     ),
     (
         NEVER_FETCHED,
         "Paused with no reason recorded",
         "Held with nothing fetched, and the row does not say what stopped it.",
-        "SELECT count(*) FROM candidate_links cl "
-        "WHERE cl.status = 'paused' AND cl.error_message IS NULL "
-        "AND NOT EXISTS "
-        "(SELECT 1 FROM articles a WHERE a.candidate_link_id = cl.id)",
+        "link",
+        "cl.status = 'paused' AND cl.error_message IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM articles x WHERE x.candidate_link_id = cl.id)",
+        "count(*)",
+        "",
     ),
     (
         NEVER_FETCHED,
         "Verified, never extracted",
         "Ready for extraction and still waiting for a run to claim it.",
-        "SELECT count(*) FROM candidate_links cl WHERE cl.status = 'article' "
-        "AND NOT EXISTS "
-        "(SELECT 1 FROM articles a WHERE a.candidate_link_id = cl.id)",
+        "link",
+        "cl.status = 'article' "
+        "AND NOT EXISTS (SELECT 1 FROM articles x WHERE x.candidate_link_id = cl.id)",
+        "count(*)",
+        "",
     ),
     (
         NEVER_FETCHED,
         "Link on a switched-off source",
         "Both extraction selectors require an active source, so these are "
         "skipped silently -- a restore here does nothing and says nothing.",
-        "SELECT count(*) FROM candidate_links cl "
-        "JOIN sources so ON so.id = cl.source_id "
-        "WHERE cl.status = 'article' AND so.status IN ('paused', 'retired')",
+        "link",
+        "cl.status = 'article' AND so.status IN ('paused', 'retired')",
+        "count(*)",
+        "",
     ),
     (
         FETCH_FAILED,
         "404 not found",
         "The URL is gone. Discovery found it; the page no longer exists.",
-        "SELECT count(DISTINCT url) FROM extraction_telemetry_v2 "
-        "WHERE http_status_code = 404",
+        "telemetry",
+        "t.http_status_code = 404",
+        "count(DISTINCT t.url)",
+        "",
     ),
     (
         FETCH_FAILED,
         "403 refused",
         "Reached the site and was turned away.",
-        "SELECT count(DISTINCT url) FROM extraction_telemetry_v2 "
-        "WHERE http_status_code = 403",
+        "telemetry",
+        "t.http_status_code = 403",
+        "count(DISTINCT t.url)",
+        "",
     ),
     (
         FETCH_FAILED,
         "429 or server error",
         "Asked too fast, or the site broke.",
-        "SELECT count(DISTINCT url) FROM extraction_telemetry_v2 "
-        "WHERE http_status_code = 429 OR http_status_code >= 500",
+        "telemetry",
+        "(t.http_status_code = 429 OR t.http_status_code >= 500)",
+        "count(DISTINCT t.url)",
+        "",
     ),
     (
         FETCH_FAILED,
         "Proxy challenge",
         "A bot wall answered instead of the page. Counted apart from a 403 "
         "because the remedy is the fetch method, not the schedule.",
-        "SELECT count(DISTINCT url) FROM extraction_telemetry_v2 "
-        "WHERE error_type = 'proxy_challenge'",
+        "telemetry",
+        "t.error_type = 'proxy_challenge'",
+        "count(DISTINCT t.url)",
+        "",
     ),
     (
         FETCH_FAILED,
         "Proxy blocked",
         "The proxy itself refused the request.",
-        "SELECT count(DISTINCT url) FROM extraction_telemetry_v2 "
-        "WHERE error_type = 'proxy_blocked'",
+        "telemetry",
+        "t.error_type = 'proxy_blocked'",
+        "count(DISTINCT t.url)",
+        "",
     ),
     (
         STALLED,
         "Stuck at 'cleaned' over 24h",
-        "Extracted and never labelled. Labelling promotes 'cleaned'; "
-        "anything sitting here means that stage is not running.",
-        "SELECT count(*) FROM articles WHERE status = 'cleaned' "
-        "AND extracted_at < NOW() - INTERVAL '24 hours'",
+        "Extracted and never labelled. Labelling promotes 'cleaned'; anything "
+        "sitting here means that stage is not running.",
+        "article",
+        "a.status = 'cleaned' AND a.extracted_at < NOW() - INTERVAL '24 hours'",
+        "count(*)",
+        "",
     ),
     (
         STALLED,
         "Enrichment attempts exhausted",
         "Tried the limit of times and failed each time.",
-        "SELECT count(*) FROM articles "
-        "WHERE enrichment_attempts >= 3 AND status = 'labeled'",
+        "article",
+        "a.enrichment_attempts >= 3 AND a.status = 'labeled'",
+        "count(*)",
+        "",
     ),
     (
         STALLED,
         "Held for review",
-        "Stopped on purpose, waiting on a person. Selected by no stage, "
-        "so it moves only when somebody decides it.",
-        "SELECT count(*) FROM articles WHERE status = 'in_review'",
+        "Stopped on purpose, waiting on a person. Selected by no stage, so it "
+        "moves only when somebody decides it.",
+        "article",
+        "a.status = 'in_review'",
+        "count(*)",
+        "",
     ),
     (
         STALLED,
         "Article paused",
         "Taken out of the pipeline by a reviewer reporting a bad body.",
-        "SELECT count(*) FROM articles WHERE status = 'paused'",
+        "article",
+        "a.status = 'paused'",
+        "count(*)",
+        "",
     ),
     (
         BODY_UNUSABLE,
         "Body is still ROT47 ciphertext",
         "TownNews serves paywalled prose rotated. The decoder ran and the "
         "result did not pass its own check, so ciphertext was stored as text.",
-        "SELECT count(*) FROM articles WHERE raw LIKE '%%k^Am%%'",
+        "article",
+        "a.raw LIKE '%%k^Am%%'",
+        "count(*)",
+        "",
     ),
     (
         BODY_UNUSABLE,
         "No body at all",
         "An article row with nothing in text, raw or excerpt.",
-        # `text_length` is a STORED generated column, `length(coalesce(
-        # text, raw, text_excerpt, ''))`, and it is indexed -- so an
-        # empty body is `text_length = 0` and Postgres can answer from the
-        # index instead of reading every body out of TOAST.
-        #
-        # MEASURED against production, 165,459 articles: the coalesce form
-        # is a sequential scan at 434 ms, the column is an index-only scan
-        # at 0.9 ms, and both return 1,234. The queue stopped measuring
-        # this by hand in b25f5eb; this count was the site that was missed.
-        "SELECT count(*) FROM articles WHERE text_length = 0",
+        "article",
+        "a.text_length = 0",
+        "count(*)",
+        "",
     ),
     (
         STALLED,
         "Owed, on a source no stage will serve",
-        "A person asked for this work (an open rework row), and the work "
-        "queue will not hand it out: the source is paused or retired, or it "
-        "needs a login nobody stored. Resume the source, store the login, or "
-        "close the row on the Owed page.",
-        "SELECT count(*) FROM pipeline_rework r "
-        "JOIN candidate_links cl ON cl.id = r.record_id "
-        "LEFT JOIN sources so ON so.id = cl.source_id "
-        "WHERE r.record_type = 'candidate_link' AND r.done_at IS NULL "
+        "A person asked for this work (an open rework row), and the work queue "
+        "will not hand it out: the source is paused or retired, or it needs a "
+        "login nobody stored. Resume the source, store the login, or close the "
+        "row on the Owed page.",
+        "rework",
+        "r.record_type = 'candidate_link' AND r.done_at IS NULL "
         "AND (so.id IS NULL OR so.status IS NULL OR so.status <> 'active' "
         "OR (so.requires_login IS TRUE "
         "AND (so.auth_type IS NULL OR so.auth_secret_name IS NULL)))",
+        "count(*)",
+        "",
     ),
     (
         STALLED,
         "Marked for refetch, nothing asks for it",
         "Rewound for another fetch before a rewind carried its rework row "
         "(crawler #789). With the pipeline suspended nothing fetches it.",
-        "SELECT count(*) FROM candidate_links cl WHERE cl.status = 'refetch' "
-        "AND NOT EXISTS (SELECT 1 FROM pipeline_rework r "
+        "link",
+        "cl.status = 'refetch' AND NOT EXISTS (SELECT 1 FROM pipeline_rework r "
         "WHERE r.record_type = 'candidate_link' AND r.record_id = cl.id "
         "AND r.done_at IS NULL)",
+        "count(*)",
+        "",
     ),
     (
         STALLED,
         "Ended by an enrichment refusal",
-        "Enrichment refused the story for good and wrote the status the "
-        "refusal means (crawler #787); the reason is on the story. Final "
-        "unless a person restores it.",
-        "SELECT count(*) FROM articles "
-        "WHERE (metadata::jsonb) ? 'enrichment_refused'",
+        "Enrichment refused the story for good and wrote the status the refusal "
+        "means (crawler #787); the reason is on the story. Final unless a person "
+        "restores it.",
+        "article",
+        "(a.metadata::jsonb) ? 'enrichment_refused'",
+        "count(*)",
+        "",
     ),
     (
         INCONSISTENT,
         "Link disagrees with its story",
-        "The story says finished or carries a verdict and its link says "
-        "something else. The crawler's nightly repair-link-status sets the "
-        "link from the story (crawler #791), so a count that stays up means "
-        "that step is not running. Nothing is blocked; the link is wrong.",
-        "SELECT count(*) FROM candidate_links cl "
-        "JOIN articles a ON a.candidate_link_id = cl.id "
-        "WHERE cl.status IN ('paused', 'article', 'extracted', 'wire', "
-        "'obituary', 'opinion', 'weather', 'not_article', 'paywall') "
+        "The story says finished or carries a verdict and its link says something "
+        "else. The crawler's nightly repair-link-status sets the link from the "
+        "story (crawler #791), so a count that stays up means that step is not "
+        "running. Nothing is blocked; the link is wrong.",
+        "article",
+        "cl.status IN ('paused', 'article', 'extracted', 'wire', 'obituary', "
+        "'opinion', 'weather', 'not_article', 'paywall') "
         "AND ((a.status IN ('enriched', 'labeled', 'enrichment_skipped', "
         "'cleaned', 'extracted') AND cl.status <> 'extracted') "
         "OR (a.status IN ('wire', 'obituary', 'opinion', 'weather', "
         "'not_article', 'paywall') AND cl.status <> a.status))",
+        "count(*)",
+        "",
     ),
     (
         WAITING,
         "Labelled, waiting on enrichment",
-        "Queued and correct. This moves on its own when the enrichment "
-        "cron runs, and stays here while the crons are suspended.",
-        "SELECT count(*) FROM articles a "
-        "LEFT JOIN article_enrichment e ON e.article_id = a.id "
-        "WHERE a.status = 'labeled' AND e.article_id IS NULL",
+        "Queued and correct. This moves on its own when the enrichment cron "
+        "runs, and stays here while the crons are suspended.",
+        "article",
+        "a.status = 'labeled' AND e.article_id IS NULL",
+        "count(*)",
+        "LEFT JOIN article_enrichment e ON e.article_id = a.id",
     ),
 )
 
-#: Which publishers account for a blockage, for the ones a publisher explains.
-BY_PUBLISHER = {
-    "Paused after repeated 403s": (
-        "SELECT coalesce(so.canonical_name, so.host, cl.source) AS publisher, count(*) "
-        "FROM candidate_links cl LEFT JOIN sources so ON so.id = cl.source_id "
-        "WHERE cl.status = 'paused' AND cl.error_message LIKE '%%403%%' "
-        "GROUP BY 1 ORDER BY 2 DESC LIMIT 8"
-    ),
-    "Proxy challenge": (
-        "SELECT coalesce(so.canonical_name, t.publisher) AS publisher, "
-        "count(DISTINCT t.url) FROM extraction_telemetry_v2 t "
-        "LEFT JOIN candidate_links cl ON cl.id = t.candidate_link_id "
-        "LEFT JOIN sources so ON so.id = cl.source_id "
-        "WHERE t.error_type = 'proxy_challenge' GROUP BY 1 ORDER BY 2 DESC LIMIT 8"
-    ),
-    "404 not found": (
-        "SELECT coalesce(so.canonical_name, t.publisher) AS publisher, "
-        "count(DISTINCT t.url) FROM extraction_telemetry_v2 t "
-        "LEFT JOIN candidate_links cl ON cl.id = t.candidate_link_id "
-        "LEFT JOIN sources so ON so.id = cl.source_id "
-        "WHERE t.http_status_code = 404 GROUP BY 1 ORDER BY 2 DESC LIMIT 8"
-    ),
-    "Owed, on a source no stage will serve": (
-        "SELECT coalesce(so.canonical_name, so.host, cl.source) AS publisher, "
-        "count(*) FROM pipeline_rework r "
-        "JOIN candidate_links cl ON cl.id = r.record_id "
-        "LEFT JOIN sources so ON so.id = cl.source_id "
-        "WHERE r.record_type = 'candidate_link' AND r.done_at IS NULL "
-        "AND (so.id IS NULL OR so.status IS NULL OR so.status <> 'active' "
-        "OR (so.requires_login IS TRUE "
-        "AND (so.auth_type IS NULL OR so.auth_secret_name IS NULL))) "
-        "GROUP BY 1 ORDER BY 2 DESC LIMIT 8"
-    ),
-    "Marked for refetch, nothing asks for it": (
-        "SELECT coalesce(so.canonical_name, so.host, cl.source) AS publisher, "
-        "count(*) FROM candidate_links cl "
-        "LEFT JOIN sources so ON so.id = cl.source_id "
-        "WHERE cl.status = 'refetch' AND NOT EXISTS (SELECT 1 FROM "
-        "pipeline_rework r WHERE r.record_type = 'candidate_link' "
-        "AND r.record_id = cl.id AND r.done_at IS NULL) "
-        "GROUP BY 1 ORDER BY 2 DESC LIMIT 8"
-    ),
-    "Body is still ROT47 ciphertext": (
-        "SELECT coalesce(so.canonical_name, so.host) AS publisher, count(*) "
-        "FROM articles a LEFT JOIN candidate_links cl ON cl.id = a.candidate_link_id "
-        "LEFT JOIN sources so ON so.id = cl.source_id "
-        "WHERE a.raw LIKE '%%k^Am%%' GROUP BY 1 ORDER BY 2 DESC LIMIT 8"
-    ),
-}
+#: Checks whose publishers the page lists: the ones where one site
+#: explains most of the count.
+BY_PUBLISHER = frozenset(
+    {
+        "Paused after repeated 403s",
+        "Proxy challenge",
+        "404 not found",
+        "Owed, on a source no stage will serve",
+        "Marked for refetch, nothing asks for it",
+        "Body is still ROT47 ciphertext",
+    }
+)
+
+#: How many publishers the page names per check.
+TOP_PUBLISHERS = 8
 
 
-def _scalar(cursor, sql):
-    cursor.execute(sql)
-    row = cursor.fetchone()
-    return row[0] if row else 0
+def questions():
+    """(group, label, why, SQL) for every check: the SQL each is counted
+    with, in full, for anybody reading what the report asks."""
+    return [
+        (group, label, why, cell_sql(kind, where, counted, joins))
+        for group, label, why, kind, where, counted, joins in CHECKS
+    ]
+
+
+def _one_cell_per_url(kind, where, joins):
+    """Telemetry rows, one per URL, each with the dataset, day and
+    publisher it counts under.
+
+    A URL is counted once however many attempts it had, as the report
+    always counted it (`count(DISTINCT url)`). Grouping the attempts by
+    day instead put a URL tried on five days in five cells: 2,400 404s
+    where there are 782. So each URL is settled first, by its attempt
+    that has a link where any has one (the link's dataset and discovery
+    date), else by its first attempt.
+    """
+    k = KINDS[kind]
+    return (
+        f"SELECT DISTINCT ON (t.url) {k['dataset']} AS d, {k['day']} AS day, "
+        f"{k['publisher']} AS publisher "
+        f"FROM {k['from']} {joins} WHERE {where} "
+        "ORDER BY t.url, (cl.id IS NULL), t.created_at"
+    )
+
+
+def cell_sql(kind, where, counted, joins=""):
+    """The check counted by (dataset, day)."""
+    if kind == "telemetry":
+        return (
+            f"SELECT d, day, count(*) FROM ({_one_cell_per_url(kind, where, joins)}) u "
+            "GROUP BY 1, 2"
+        )
+    k = KINDS[kind]
+    return (
+        f"SELECT {k['dataset']}, {k['day']}, {counted} "
+        f"FROM {k['from']} {joins} WHERE {where} GROUP BY 1, 2"
+    )
+
+
+def publisher_sql(kind, where, counted, joins=""):
+    """The check counted by (dataset, day, publisher)."""
+    if kind == "telemetry":
+        return (
+            f"SELECT d, day, publisher, count(*) "
+            f"FROM ({_one_cell_per_url(kind, where, joins)}) u GROUP BY 1, 2, 3"
+        )
+    k = KINDS[kind]
+    return (
+        f"SELECT {k['dataset']}, {k['day']}, {k['publisher']}, {counted} "
+        f"FROM {k['from']} {joins} WHERE {where} GROUP BY 1, 2, 3"
+    )
+
+
+def _day(value):
+    return value.isoformat() if value is not None else None
+
+
+def _totals(row, dataset=None, since=None, until=None):
+    """A row's count and top publishers, over the cells that fall in the
+    selection: one dataset (or all), and days from `since` up to but not
+    including `until` (ISO dates, or None for unbounded). A cell with no
+    day counts only where no date bound is set."""
+
+    def wanted(d, day):
+        if dataset and d != dataset:
+            return False
+        if since or until:
+            if day is None:
+                return False
+            if since and day < since:
+                return False
+            if until and day >= until:
+                return False
+        return True
+
+    count = sum(n for d, day, n in row.get("cells", []) if wanted(d, day))
+    publishers = {}
+    for d, day, name, n in row.get("by_publisher", []):
+        if wanted(d, day):
+            publishers[name] = publishers.get(name, 0) + n
+    top = sorted(publishers.items(), key=lambda item: -item[1])[:TOP_PUBLISHERS]
+    return {
+        "count": count,
+        "publishers": [{"publisher": name, "count": n} for name, n in top],
+    }
+
+
+def for_selection(rows, dataset=None, since=None, until=None):
+    """The snapshot's rows narrowed to the bar's selection.
+
+    A snapshot written before the counts carried datasets and days has no
+    cells to narrow: it is returned as it was, and `narrowable` says so.
+    """
+    if rows is None:
+        return None, False
+    if not all("cells" in r for r in rows):
+        return rows, False
+    return [r | _totals(r, dataset, since, until) for r in rows], True
 
 
 def inventory():
@@ -303,24 +443,24 @@ def inventory():
     try:
         with connections["crawler"].cursor() as cursor:
             found = []
-            for group, label, why, sql in CHECKS:
-                count = _scalar(cursor, sql)
-                publishers = []
-                if count and label in BY_PUBLISHER:
-                    cursor.execute(BY_PUBLISHER[label])
-                    publishers = [
-                        {"publisher": name or "unattributed", "count": n}
-                        for name, n in cursor.fetchall()
+            for group, label, why, kind, where, counted, joins in CHECKS:
+                cursor.execute(cell_sql(kind, where, counted, joins))
+                cells = [[d, _day(day), n] for d, day, n in cursor.fetchall()]
+                by_publisher = []
+                if cells and label in BY_PUBLISHER:
+                    cursor.execute(publisher_sql(kind, where, counted, joins))
+                    by_publisher = [
+                        [d, _day(day), name or "unattributed", n]
+                        for d, day, name, n in cursor.fetchall()
                     ]
-                found.append(
-                    {
-                        "group": group,
-                        "label": label,
-                        "why": why,
-                        "count": count,
-                        "publishers": publishers,
-                    }
-                )
+                row = {
+                    "group": group,
+                    "label": label,
+                    "why": why,
+                    "cells": cells,
+                    "by_publisher": by_publisher,
+                }
+                found.append(row | _totals(row))
             return found
     except DatabaseError as exc:
         absent_or_raise(exc, "explorer.blocked.inventory")
