@@ -2,13 +2,17 @@
   Replaces itself every 15 seconds. The hx-* attributes have to be on this
   element rather than on a wrapper in the page: the swap is outerHTML, so
   whatever carries them is what gets replaced, and they must come back.
+
+  No panel scrolls inside its own frame: a swap would put a reader back at
+  the top of it every 15 seconds. Each list is short (25 rows at most).
 {% endcomment %}
-<div id="stream"
+<div id="stream" class="stream"
      hx-get="{% url 'explorer:processing' %}{% if dataset %}?dataset={{ dataset }}{% endif %}"
      hx-trigger="every 15s"
      hx-swap="outerHTML">
 
-  <p class="hint stream-state">
+  <p class="stream-state{% if summary.failed %} has-failed{% endif %}">
+    <span class="stream-summary">
     {% if summary.idle %}
       Nothing has run in the last {{ window_hours }} hours.
     {% else %}
@@ -16,26 +20,20 @@
       {{ summary.running }} still going{% if summary.stale %},
       {{ summary.stale }} started but never reported finishing{% endif %}{% if summary.failed %},
       {{ summary.failed }} failed{% endif %}.
-      {% if summary.processed %}{{ summary.processed }} records processed.{% endif %}
+      {% if summary.processed %}{{ summary.processed|floatformat:"0g" }} records processed.{% endif %}
     {% endif %}
+    </span>
     <span class="stream-tick">updated {% now "H:i:s" %}</span>
   </p>
 
   <h2>Backlog</h2>
-  <table class="counts">
-    <thead>
-      <tr><th>discovered</th><th>to extract</th><th>extracted</th><th>labelled</th><th>enriched</th></tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>{{ stages.discovered|default:"0" }}</td>
-        <td>{{ stages.article|default:"0" }}</td>
-        <td>{{ stages.extracted|default:"0" }}</td>
-        <td>{{ stages.labeled|default:"0" }}</td>
-        <td>{{ stages.enriched|default:"0" }}</td>
-      </tr>
-    </tbody>
-  </table>
+  <div class="stat-row">
+    <div class="stat"><span class="stat-label">Discovered</span><span class="stat-value">{{ stages.discovered|default:0|floatformat:"0g" }}</span><span class="stat-detail">links found, not yet checked</span></div>
+    <div class="stat"><span class="stat-label">To extract</span><span class="stat-value">{{ stages.article|default:0|floatformat:"0g" }}</span><span class="stat-detail">links waiting to be fetched</span></div>
+    <div class="stat"><span class="stat-label">Extracted</span><span class="stat-value">{{ stages.extracted|default:0|floatformat:"0g" }}</span><span class="stat-detail">links fetched</span></div>
+    <div class="stat"><span class="stat-label">Labelled</span><span class="stat-value">{{ stages.labeled|default:0|floatformat:"0g" }}</span><span class="stat-detail">stories classified, not enriched</span></div>
+    <div class="stat"><span class="stat-label">Enriched</span><span class="stat-value">{{ stages.enriched|default:0|floatformat:"0g" }}</span><span class="stat-detail">stories finished</span></div>
+  </div>
 
   {% if rework.stages %}
   <h2>Review backlog being carried</h2>
@@ -44,93 +42,131 @@
     {% if rework.open %}{{ rework.open }} outstanding.{% else %}Nothing
     outstanding.{% endif %}
   </p>
-  <table>
+  <div class="table-scroll stream-narrow">
+  <table class="grid">
     <thead>
-      <tr><th>stage</th><th>waiting</th><th>carried</th><th>last carried</th></tr>
+      <tr><th>Stage</th><th class="count">Waiting</th><th class="count">Carried</th><th class="count">Last carried</th></tr>
     </thead>
     <tbody>
       {% for stage in rework.stages %}
       <tr>
         <td>{{ stage.stage }}</td>
-        <td>{{ stage.open }}</td>
-        <td>{{ stage.closed }}</td>
-        <td>{% if stage.last %}{{ stage.last|date:"H:i:s" }}{% else %}&mdash;{% endif %}</td>
+        <td class="count{% if stage.open %} waiting{% endif %}">{{ stage.open }}</td>
+        <td class="count">{{ stage.closed }}</td>
+        <td class="count">{% if stage.last %}{{ stage.last|date:"H:i:s" }}{% else %}&mdash;{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% if rework.carried %}
-  <table>
+  <div class="table-scroll">
+  <table class="grid">
     <thead>
-      <tr><th>record</th><th>stage</th><th>reached</th><th>because</th><th>when</th></tr>
+      <tr><th>Record</th><th>Stage</th><th>Reached</th><th>Because</th><th class="count">When</th></tr>
     </thead>
     <tbody>
       {% for row in rework.carried %}
       <tr>
-        <td title="{{ row.record_id }}">{{ row.record_type }}</td>
-        <td>{{ row.stage }}</td>
-        <td>{{ row.outcome|default:"&mdash;" }}</td>
+        <td class="shrink" title="{{ row.record_id }}">{{ row.record_type }}</td>
+        <td class="shrink">{{ row.stage }}</td>
+        <td class="shrink">{% if row.outcome %}<span class="chip" data-status="{{ row.outcome }}">{{ row.outcome }}</span>{% else %}&mdash;{% endif %}</td>
         <td>{{ row.reason|default:"&mdash;" }}</td>
-        <td>{{ row.done_at|date:"H:i:s" }}</td>
+        <td class="count">{{ row.done_at|date:"H:i:s" }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% endif %}
   {% endif %}
 
   <h2>Runs</h2>
   {% if jobs %}
-  <table>
+  <div class="table-scroll">
+  <table class="grid">
     <thead>
-      <tr><th>job</th><th>started</th><th>state</th><th>processed</th><th>created</th><th>errors</th></tr>
+      <tr><th>Job</th><th>Started</th><th>State</th><th class="count">Processed</th><th class="count">Created</th><th class="count">Errors</th></tr>
     </thead>
     <tbody>
       {% for job in jobs %}
       <tr>
         <td>{{ job.job_name|default:job.job_type }}</td>
-        <td>{{ job.started_at|date:"H:i:s" }}</td>
+        <td class="nowrap">{{ job.started_at|date:"H:i:s" }}</td>
         <td>
-          {% if job.finished_at %}{{ job.exit_status|default:"finished" }}
-          {% else %}running{% endif %}
+          {% if job.finished_at %}<span class="chip" data-run="{{ job.exit_status|default:"finished"|lower }}">{{ job.exit_status|default:"finished" }}</span>
+          {% else %}<span class="chip" data-run="running">running</span>{% endif %}
         </td>
         {% comment %}
           A dash, not a zero: a run that processed nothing and a run that
           never recorded its counters are different facts, and every row
           written before 2026-09-07 is the second kind.
         {% endcomment %}
-        <td>{% if job.records_processed is None %}—{% else %}{{ job.records_processed }}{% endif %}</td>
-        <td>{% if job.records_created is None %}—{% else %}{{ job.records_created }}{% endif %}</td>
-        <td>{% if job.errors_count is None %}—{% else %}{{ job.errors_count }}{% endif %}</td>
+        <td class="count">{% if job.records_processed is None %}—{% else %}{{ job.records_processed|floatformat:"0g" }}{% endif %}</td>
+        <td class="count">{% if job.records_created is None %}—{% else %}{{ job.records_created|floatformat:"0g" }}{% endif %}</td>
+        <td class="count{% if job.errors_count %} trouble{% endif %}">{% if job.errors_count is None %}—{% else %}{{ job.errors_count|floatformat:"0g" }}{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <p class="hint">No runs in the window.</p>
   {% endif %}
 
+  <div class="stream-cols">
+  <div>
   <h2>Domains being worked</h2>
   {% if domains %}
-  <table>
+  <div class="table-scroll">
+  <table class="grid">
     <thead>
-      <tr><th>domain</th><th>attempts</th><th>succeeded</th><th>failed</th><th>last</th></tr>
+      <tr><th>Domain</th><th class="count">Attempts</th><th class="count">Succeeded</th><th class="count">Failed</th><th class="count">Last</th></tr>
     </thead>
     <tbody>
       {% for row in domains %}
       <tr>
         <td>{{ row.host|default:"—" }}</td>
-        <td>{{ row.attempts }}</td>
-        <td>{{ row.succeeded }}</td>
-        <td>{{ row.failed }}</td>
-        <td>{{ row.latest|date:"H:i:s" }}</td>
+        <td class="count">{{ row.attempts }}</td>
+        <td class="count">{{ row.succeeded }}</td>
+        <td class="count{% if row.failed %} trouble{% endif %}">{{ row.failed }}</td>
+        <td class="count">{{ row.latest|date:"H:i:s" }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <p class="hint">No extraction in the window.</p>
   {% endif %}
+  </div>
+
+  <div>
+  <h2>Latest extractions</h2>
+  {% if milestones %}
+  <div class="table-scroll">
+  <table class="grid">
+    <thead>
+      <tr><th>When</th><th>Publisher</th><th>Result</th><th class="count">Chars</th><th class="count">ms</th></tr>
+    </thead>
+    <tbody>
+      {% for row in milestones %}
+      <tr>
+        <td class="nowrap">{{ row.created_at|date:"H:i:s" }}</td>
+        <td>{{ row.publisher|default:row.host|default:"—" }}</td>
+        <td>{% if row.is_success %}<span class="chip" data-run="finished">extracted</span>{% else %}<span class="chip">no article</span>{% endif %}</td>
+        <td class="count">{% if row.content_length %}{{ row.content_length|floatformat:"0g" }}{% else %}—{% endif %}</td>
+        <td class="count">{% if row.total_duration_ms %}{{ row.total_duration_ms|floatformat:"0g" }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="hint">Nothing extracted in the window.</p>
+  {% endif %}
+  </div>
+  </div>
 
   <h2>Errors</h2>
   {% comment %}
@@ -139,44 +175,24 @@
     event -- neither belongs in a list a person reads to find trouble.
   {% endcomment %}
   {% if errors %}
-  <table>
+  <div class="table-scroll">
+  <table class="grid">
     <thead>
-      <tr><th>when</th><th>domain</th><th>status</th><th>error</th></tr>
+      <tr><th>When</th><th>Domain</th><th class="count">Status</th><th>Error</th></tr>
     </thead>
     <tbody>
       {% for row in errors %}
       <tr>
-        <td>{{ row.created_at|date:"H:i:s" }}</td>
-        <td>{{ row.host|default:"—" }}</td>
-        <td>{{ row.http_status_code|default:"—" }}</td>
-        <td class="error-text">{{ row.error_type|default:"" }} {{ row.error_message|truncatechars:160 }}</td>
+        <td class="nowrap">{{ row.created_at|date:"H:i:s" }}</td>
+        <td class="shrink">{{ row.host|default:"—" }}</td>
+        <td class="count">{{ row.http_status_code|default:"—" }}</td>
+        <td class="error-text">{% if row.error_type %}<strong>{{ row.error_type }}</strong> {% endif %}{{ row.error_message|truncatechars:160 }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <p class="hint">No errors reported in the window.</p>
-  {% endif %}
-
-  <h2>Latest extractions</h2>
-  {% if milestones %}
-  <table>
-    <thead>
-      <tr><th>when</th><th>publisher</th><th>result</th><th>chars</th><th>ms</th></tr>
-    </thead>
-    <tbody>
-      {% for row in milestones %}
-      <tr>
-        <td>{{ row.created_at|date:"H:i:s" }}</td>
-        <td>{{ row.publisher|default:row.host|default:"—" }}</td>
-        <td>{% if row.is_success %}extracted{% else %}no article{% endif %}</td>
-        <td>{{ row.content_length|default:"—" }}</td>
-        <td>{{ row.total_duration_ms|default:"—" }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="hint">Nothing extracted in the window.</p>
   {% endif %}
 </div>
