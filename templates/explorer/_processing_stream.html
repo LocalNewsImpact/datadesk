@@ -27,6 +27,11 @@
   </p>
 
   <h2>Backlog</h2>
+  <p class="stream-note">
+    {% if dataset %}{{ dataset }}{% else %}All datasets{% endif %}, {{ backlog_dates|lower }}:
+    stories by publication date, links by the date found. Everything
+    under the backlog is the last {{ window_hours }} hours, whatever the dates.
+  </p>
   <div class="stat-row">
     <div class="stat"><span class="stat-label">Discovered</span><span class="stat-value">{{ stages.discovered|default:0|floatformat:"0g" }}</span><span class="stat-detail">links found, not yet checked</span></div>
     <div class="stat"><span class="stat-label">To extract</span><span class="stat-value">{{ stages.article|default:0|floatformat:"0g" }}</span><span class="stat-detail">links waiting to be fetched</span></div>

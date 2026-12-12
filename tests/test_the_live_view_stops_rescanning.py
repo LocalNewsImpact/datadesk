@@ -21,6 +21,8 @@ the query itself.
 
 from __future__ import annotations
 
+from datetime import UTC
+
 import pytest
 from django.db.models import Exists, OuterRef, Q
 
@@ -125,3 +127,38 @@ class TestTheStageCountsAskOncePerTable:
         assert counts["extracted"] == 1
         assert counts["labeled"] == 1
         assert counts["enriched"] == 2
+
+    def test_the_bar_dates_narrow_the_counts(self, crawler_schema):
+        """The bar said Mizzou, March, and the backlog showed the dataset's
+        whole history: 80,416 labelled where March holds a handful. A story
+        counts by its publication date and a link by the date it was found,
+        end exclusive, as on every other page."""
+        from datetime import datetime
+
+        from explorer import processing
+        from explorer.models import Article, CandidateLink, Dataset
+
+        Dataset.objects.create(id="d1", slug="mo", label="Missouri")
+        march = datetime(2026, 3, 1, tzinfo=UTC)
+        april = datetime(2026, 4, 1, tzinfo=UTC)
+        before = datetime(2026, 2, 28, 23, tzinfo=UTC)
+        for i, found in enumerate([before, march, april]):
+            CandidateLink.objects.create(
+                id=f"l{i}",
+                url=f"https://a.example/{i}",
+                status="article",
+                dataset_id="d1",
+                discovered_at=found,
+            )
+        january = datetime(2026, 1, 9, tzinfo=UTC)
+        late_march = datetime(2026, 3, 31, 23, tzinfo=UTC)
+        for i, published in enumerate([january, late_march, None]):
+            Article.objects.create(
+                id=f"a{i}", status="labeled", dataset_id="d1", publish_date=published
+            )
+
+        everything = processing.stage_counts(["d1"])
+        in_march = processing.stage_counts(["d1"], march, april)
+
+        assert (everything["article"], everything["labeled"]) == (3, 3)
+        assert (in_march["article"], in_march["labeled"]) == (1, 1)
