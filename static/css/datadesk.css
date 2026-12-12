@@ -3751,3 +3751,56 @@ td.outlier { background: color-mix(in srgb, var(--tone-bad) 8%, transparent); }
 .sent-back table.grid td .sub { white-space: normal; max-width: 30rem; }
 .sent-back .row-form { display: flex; gap: var(--s-2); align-items: center; margin-top: var(--s-1); }
 .sent-back .row-form input[type="text"] { min-width: 9rem; flex: 1 1 9rem; }
+
+/* ===========================================================================
+   Live Logs — the pipeline's last six hours (explorer/_processing_stream.html)
+   =========================================================================== */
+
+.stream h2 { margin: var(--s-5) 0 var(--s-2); font-size: var(--fs-xl); }
+.stream .stat-row { margin-bottom: var(--s-2); }
+.stream .table-scroll {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  margin-bottom: var(--s-3);
+}
+.stream .stream-narrow { max-width: 34rem; }
+
+/* What ran, on one line, with the refresh time at the far end. */
+.stream-state {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s-4);
+  margin: var(--s-3) 0 0;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--tone-info);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--fs-md);
+}
+.stream-state.has-failed { border-left-color: var(--tone-bad); }
+.stream-tick {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.stream-note { margin: 0 0 var(--s-2); color: var(--text-2); font-size: var(--fs-sm); }
+
+/* Two short lists side by side where the window is wide enough. */
+.stream-cols { display: grid; grid-template-columns: 1fr; gap: 0 var(--s-5); }
+@media (min-width: 72rem) { .stream-cols { grid-template-columns: 1fr 1fr; } }
+
+.stream .chip[data-run="running"] { color: var(--tone-info); background: var(--tone-info-soft); }
+.stream .chip[data-run="finished"], .stream .chip[data-run="success"],
+.stream .chip[data-run="succeeded"], .stream .chip[data-run="completed"],
+.stream .chip[data-run="ok"] { color: var(--tone-good); background: var(--tone-good-soft); }
+.stream .chip[data-run="failed"], .stream .chip[data-run="error"] {
+  color: var(--tone-bad); background: var(--tone-bad-soft);
+}
+
+.stream table.grid td.count.trouble { color: var(--tone-bad); font-weight: 600; }
+.stream table.grid td.count.waiting { color: var(--tone-warn); font-weight: 600; }
+.stream td.error-text { color: var(--text-2); overflow-wrap: anywhere; }
+.stream td.error-text strong { color: var(--tone-bad); font-weight: 600; }
