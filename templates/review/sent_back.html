@@ -3,7 +3,7 @@
 {% block title %}Sent back — Datadesk{% endblock %}
 
 {% block content %}
-<section class="card card-wide">
+<section class="card card-wide sent-back">
   <h1>Sent back</h1>
   <p class="lede">
     Stories a decision sent back into the pipeline — Fetch again, Restore,
@@ -23,7 +23,8 @@
   {% endcomment %}
   {% if gave_up %}
   <h2>Gave up ({{ gave_up|length }})</h2>
-  <table class="data">
+  <div class="table-viewport">
+  <table class="grid">
     <thead>
       <tr><th>Story</th><th>Publisher</th><th>Sent to</th><th>Sent back</th><th>Retry or cancel</th></tr>
     </thead>
@@ -31,15 +32,15 @@
       {% for item in gave_up %}
       <tr>
         <td>
-          {% if item.article_id %}<a href="{% url 'explorer:article_detail' item.article_id %}">{{ item.title|default:item.url|truncatechars:90 }}</a>
-          {% else %}<a href="{{ item.url }}" rel="noopener noreferrer" target="_blank">{{ item.title|default:item.url|truncatechars:90 }}</a>{% endif %}
-          <div class="muted">{{ item.why|capfirst }}</div>
+          {% if item.article_id %}<a class="truncate" href="{% url 'explorer:article_detail' item.article_id %}" title="{{ item.title|default:item.url }}">{{ item.title|default:item.url|truncatechars:90 }}</a>
+          {% else %}<a class="truncate" href="{{ item.url }}" rel="noopener noreferrer" target="_blank" title="{{ item.title|default:item.url }}">{{ item.title|default:item.url|truncatechars:90 }}</a>{% endif %}
+          <span class="sub">{{ item.why|capfirst }}</span>
         </td>
-        <td>{{ item.publisher }}</td>
-        <td>{{ item.stage }}</td>
-        <td>{{ item.row.requested_at|date:"M j, g:i a" }}<div class="muted">{{ item.row.requested_by }}</div></td>
+        <td class="col-publisher">{{ item.publisher }}</td>
+        <td class="shrink">{{ item.stage }}</td>
+        <td class="nowrap">{{ item.row.requested_at|date:"M j, g:i a" }}<span class="sub">{{ item.row.requested_by }}</span></td>
         <td>
-          <form method="post" class="inline-form">
+          <form method="post" class="row-form">
             {% csrf_token %}
             <input type="hidden" name="row" value="{{ item.row.id }}">
             <input type="text" name="reason" required placeholder="Why" aria-label="Why, for {{ item.title|default:item.url }}">
@@ -51,11 +52,13 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% endif %}
 
   <h2>Waiting ({{ open|length }})</h2>
   {% if open %}
-  <table class="data">
+  <div class="table-viewport">
+  <table class="grid">
     <thead>
       <tr><th>Story</th><th>Publisher</th><th>Sent to</th><th>Sent back</th><th>Now</th></tr>
     </thead>
@@ -63,18 +66,18 @@
       {% for item in open %}
       <tr>
         <td>
-          {% if item.article_id %}<a href="{% url 'explorer:article_detail' item.article_id %}">{{ item.title|default:item.url|truncatechars:90 }}</a>
-          {% else %}<a href="{{ item.url }}" rel="noopener noreferrer" target="_blank">{{ item.title|default:item.url|truncatechars:90 }}</a>{% endif %}
-          {% if item.row.reason %}<div class="muted">{{ item.row.reason|truncatechars:120 }}</div>{% endif %}
+          {% if item.article_id %}<a class="truncate" href="{% url 'explorer:article_detail' item.article_id %}" title="{{ item.title|default:item.url }}">{{ item.title|default:item.url|truncatechars:90 }}</a>
+          {% else %}<a class="truncate" href="{{ item.url }}" rel="noopener noreferrer" target="_blank" title="{{ item.title|default:item.url }}">{{ item.title|default:item.url|truncatechars:90 }}</a>{% endif %}
+          {% if item.row.reason %}<span class="sub">{{ item.row.reason|truncatechars:120 }}</span>{% endif %}
         </td>
-        <td>{{ item.publisher }}</td>
-        <td>{{ item.stage }}</td>
-        <td>{{ item.row.requested_at|date:"M j, g:i a" }}<div class="muted">{{ item.row.requested_by }}</div></td>
+        <td class="col-publisher">{{ item.publisher }}</td>
+        <td class="shrink">{{ item.stage }}</td>
+        <td class="nowrap">{{ item.row.requested_at|date:"M j, g:i a" }}<span class="sub">{{ item.row.requested_by }}</span></td>
         <td>
           {% if item.state == "stuck" %}<strong>Can't run:</strong> {{ item.why }}
           {% else %}{{ item.why|capfirst }}{% endif %}
-          {% if item.status %}<div class="muted">story is {{ item.status|status_label }}</div>{% endif %}
-          <form method="post" class="inline-form">
+          {% if item.status %}<span class="sub">story is {{ item.status|status_label }}</span>{% endif %}
+          <form method="post" class="row-form">
             {% csrf_token %}
             <input type="hidden" name="row" value="{{ item.row.id }}">
             <input type="hidden" name="verb" value="cancel">
@@ -86,13 +89,15 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <p class="notice">Nothing sent back is waiting.</p>
   {% endif %}
 
   <h2>Done ({{ done|length }})</h2>
   {% if done %}
-  <table class="data">
+  <div class="table-viewport">
+  <table class="grid">
     <thead>
       <tr><th>Story</th><th>Publisher</th><th>Sent to</th><th>Sent back</th><th>Finished</th></tr>
     </thead>
@@ -100,17 +105,18 @@
       {% for item in done %}
       <tr>
         <td>
-          {% if item.article_id %}<a href="{% url 'explorer:article_detail' item.article_id %}">{{ item.title|default:item.url|truncatechars:90 }}</a>
-          {% else %}<a href="{{ item.url }}" rel="noopener noreferrer" target="_blank">{{ item.title|default:item.url|truncatechars:90 }}</a>{% endif %}
+          {% if item.article_id %}<a class="truncate" href="{% url 'explorer:article_detail' item.article_id %}" title="{{ item.title|default:item.url }}">{{ item.title|default:item.url|truncatechars:90 }}</a>
+          {% else %}<a class="truncate" href="{{ item.url }}" rel="noopener noreferrer" target="_blank" title="{{ item.title|default:item.url }}">{{ item.title|default:item.url|truncatechars:90 }}</a>{% endif %}
         </td>
-        <td>{{ item.publisher }}</td>
-        <td>{{ item.stage }}</td>
-        <td>{{ item.row.requested_at|date:"M j, g:i a" }}<div class="muted">{{ item.row.requested_by }}</div></td>
-        <td>{{ item.row.done_at|date:"M j, g:i a" }}<div class="muted">{{ item.why }}</div></td>
+        <td class="col-publisher">{{ item.publisher }}</td>
+        <td class="shrink">{{ item.stage }}</td>
+        <td class="nowrap">{{ item.row.requested_at|date:"M j, g:i a" }}<span class="sub">{{ item.row.requested_by }}</span></td>
+        <td class="nowrap">{{ item.row.done_at|date:"M j, g:i a" }}<span class="sub">{{ item.why }}</span></td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
   <p class="notice">Nothing sent back has finished in these dates.</p>
   {% endif %}

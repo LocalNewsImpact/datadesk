@@ -3740,3 +3740,14 @@ td.outlier { background: color-mix(in srgb, var(--tone-bad) 8%, transparent); }
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+
+/* ===========================================================================
+   Sent back — three short lists on one page (review/sent_back.html)
+   =========================================================================== */
+
+.sent-back h2 { margin: var(--s-4) 0 var(--s-2); }
+.sent-back .table-viewport { max-height: 32rem; margin-bottom: var(--s-3); }
+.sent-back table.grid td:first-child { min-width: 16rem; }
+.sent-back table.grid td .sub { white-space: normal; max-width: 30rem; }
+.sent-back .row-form { display: flex; gap: var(--s-2); align-items: center; margin-top: var(--s-1); }
+.sent-back .row-form input[type="text"] { min-width: 9rem; flex: 1 1 9rem; }
