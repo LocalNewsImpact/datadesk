@@ -1039,9 +1039,17 @@ class ClassificationStory(models.Model):
 
     The id carries a namespace (`v1:500`) so it can sit in the same
     `article_id` columns as a crawler UUID and never collide with one.
+
+    A `CLEANED` story is the exception, and collides on purpose: its id
+    IS a crawler article's id, and its headline and body are that
+    article's text tidied by hand for the training examples (navigation,
+    adverts and bylines out, paragraphs restored). `stories_for` reads
+    it in place of the crawler's text; the crawler's own row is not
+    touched.
     """
 
     V1 = "v1-2023"
+    CLEANED = "cleaned"
 
     #: What the V1 coding made of the story, by the thesis rule.
     LABEL_09 = "label_09"
@@ -1115,17 +1123,16 @@ def stories_for(article_ids):
     """id -> something with `.title` and `.text`, wherever the story is.
 
     A namespaced id (`v1:500`) is a `ClassificationStory`; anything else
-    is a crawler article. One lookup, so the queue and the practice
-    review cannot disagree about where a story lives.
+    is a crawler article, unless a cleaned copy of it is held here
+    (`ClassificationStory.CLEANED`), which is read instead. One lookup,
+    so the queue and the practice review cannot disagree about where a
+    story lives or which text of it a coder is shown.
     """
     from explorer.models import Article
 
     ids = list(article_ids)
-    ours = [i for i in ids if ":" in i]
-    theirs = [i for i in ids if ":" not in i]
-    found = {}
-    if ours:
-        found.update(ClassificationStory.objects.in_bulk(ours))
+    found = dict(ClassificationStory.objects.in_bulk(ids)) if ids else {}
+    theirs = [i for i in ids if ":" not in i and i not in found]
     if theirs:
         found.update(Article.objects.using("crawler").in_bulk(theirs))
     return found
@@ -2122,6 +2129,108 @@ def draw_cohort(
             grant_cohort(user, cohort)
         admit_waiting_coders(for_round, cohort)
     return cohort, drawn
+
+
+#: The practice round that holds the hand-picked training examples.
+TRAINING_EXAMPLES = "Training examples"
+
+
+def reserve_stories(stories, *, name=TRAINING_EXAMPLES, note=""):
+    """Hold hand-picked crawler stories back from every later draw.
+
+    `stories` is a list of `{"id", "title", "text"}`: a crawler article
+    id, and the headline and tidied text a coder is to be shown for it.
+    Each becomes a sample in the one batch of a practice round called
+    `name`, which is what keeps it out of every pilot and training draw
+    (`draw_cohort` skips any article already in a cohort), and a
+    `CLEANED` story holding the text. A practice round is counted in no
+    agreement figure and no export.
+
+    Nothing is assigned and nobody is granted the batch: the stories
+    are held, not handed out. Coders added to the round later are given
+    them as any practice batch is.
+
+    Run again with the same list, it adds what is new and refreshes the
+    text of what the round already holds. A story some other batch
+    already holds is left exactly as it is, text included -- coders may
+    have answered on it -- and returned in `elsewhere`.
+
+    Returns `(cohort, added, refreshed, elsewhere)`.
+    """
+    from django.db import transaction
+
+    from explorer.models import Article
+
+    wanted = {str(story["id"]): story for story in stories}
+    if any(":" in key for key in wanted):
+        raise ValueError("Only crawler stories can be held; a namespaced id was given.")
+    articles = Article.objects.using("crawler").in_bulk(list(wanted))
+    missing = sorted(set(wanted) - set(articles))
+    if missing:
+        raise ValueError(
+            f"{len(missing)} stories are not in the crawler: " + ", ".join(missing[:5])
+        )
+
+    with transaction.atomic():
+        _one_batch_at_a_time()
+        for_round = Round.objects.filter(
+            name=name, kind=Round.PRACTICE, task=CIN
+        ).first() or open_round(
+            name,
+            Round.PRACTICE,
+            base_coders=ROUND_DEFAULTS[Round.PRACTICE]["base_coders"],
+            question="Hand-picked examples for the coder training session.",
+        )
+        cohort = for_round.cohorts.order_by("number").first()
+        if cohort is None:
+            number = (
+                ClassificationCohort.objects.aggregate(models.Max("number"))[
+                    "number__max"
+                ]
+                or 0
+            ) + 1
+            cohort = ClassificationCohort.objects.create(
+                number=number,
+                slug=ClassificationCohort.slug_for(number),
+                target_coders=for_round.base_coders,
+                note=note,
+                codebook_version=for_round.codebook_version,
+                round=for_round,
+            )
+        held = dict(
+            same_task(ClassificationSample.objects.all(), CIN, "cohort__round")
+            .filter(article_id__in=list(wanted))
+            .values_list("article_id", "cohort_id")
+        )
+        elsewhere = sorted(key for key, at in held.items() if at != cohort.id)
+        ours = [key for key in wanted if key not in elsewhere]
+        added = [key for key in ours if key not in held]
+        ClassificationSample.objects.bulk_create(
+            [
+                ClassificationSample(
+                    cohort=cohort,
+                    article_id=key,
+                    stratum=ClassificationSample.CATEGORY,
+                    inclusion_probability=1.0,
+                    dataset_id=articles[key].dataset_id or "",
+                    model_label=articles[key].primary_label or "",
+                    model_confidence=articles[key].primary_label_confidence,
+                )
+                for key in added
+            ],
+            batch_size=500,
+        )
+        for key in ours:
+            ClassificationStory.objects.update_or_create(
+                id=key,
+                defaults={
+                    "origin": ClassificationStory.CLEANED,
+                    "headline": wanted[key].get("title") or articles[key].title or "",
+                    "body": wanted[key]["text"],
+                    "url": articles[key].url or "",
+                },
+            )
+    return cohort, len(added), len(ours) - len(added), elsewhere
 
 
 def coders_for(cohort):
