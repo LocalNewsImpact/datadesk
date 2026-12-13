@@ -976,17 +976,20 @@ def processing(request):
     # disagree are worse than one.
     from explorer import scope
 
-    # The bar's dataset (explorer/scope.py). The window here is the live
-    # last six hours, so the bar's dates do not apply.
-    chosen = scope.current(request).dataset
+    # The bar's dataset and dates (explorer/scope.py). The dates narrow the
+    # backlog, which is a count of the corpus; the panels under it are the
+    # live last six hours whatever the bar says, and the page says so.
+    selected_scope = scope.current(request)
+    chosen = selected_scope.dataset
+    since, until = selected_scope.bounds()
 
     selected = [d for d in available if d.slug == chosen] if chosen else available
     dataset_ids = [d.id for d in selected]
 
     context = {
-        "scope_dates_apply": False,
         "datasets": available,
         "dataset": chosen,
+        "backlog_dates": selected_scope.describe(),
         # One dataset is not a choice. The filter appears only where it
         # has something to filter between.
         "show_filter": len(available) > 1,
@@ -1001,7 +1004,7 @@ def processing(request):
                 "domains": pipeline.by_domain(dataset_ids),
                 "milestones": pipeline.extraction_milestones(dataset_ids),
                 "errors": pipeline.recent_errors(dataset_ids),
-                "stages": pipeline.stage_counts(dataset_ids),
+                "stages": pipeline.stage_counts(dataset_ids, since, until),
                 # What the review queues asked for and what has been
                 # carried. Every other panel reads the pipeline's own
                 # tables, which cannot tell a rewound record from the

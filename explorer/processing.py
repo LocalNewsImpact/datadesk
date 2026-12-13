@@ -111,14 +111,26 @@ def running_jobs(dataset_ids=None):
     return list(qs.order_by("-started_at"))
 
 
-def stage_counts(dataset_ids=None):
+def stage_counts(dataset_ids=None, since=None, until=None):
     """How many records sit at each stage, per the corpus itself.
 
     Not telemetry: this is the backlog, and it is true whether or not
     anything is running.
+
+    `since` and `until` are the bar's dates (explorer/scope.py), end
+    exclusive, and they mean what they mean on every other page: a story
+    by its publication date, a link by the date it was found. Without
+    them the counts were the dataset's whole history under a bar that
+    said March.
     """
     links = CandidateLink.objects.all()
     articles = Article.objects.all()
+    if since is not None:
+        links = links.filter(discovered_at__gte=since)
+        articles = articles.filter(publish_date__gte=since)
+    if until is not None:
+        links = links.filter(discovered_at__lt=until)
+        articles = articles.filter(publish_date__lt=until)
     if dataset_ids is not None:
         ids = list(dataset_ids)
         links = links.filter(dataset_id__in=ids)
