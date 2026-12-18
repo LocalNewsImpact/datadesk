@@ -3400,6 +3400,104 @@ def _reading(name, population, measured, before=None):
     }
 
 
+def practice_agreement(for_round):
+    """The pilot's agreement figures over a practice round's answers, as
+    they stand. Shown on the round page and nowhere else.
+
+    Computed when the page loads and never stored: not in a gate
+    evaluation, and not through `counted_decisions`, which leaves
+    practice out of every figure the procedure reports. The practice
+    exists to train coders, so its answers count toward nothing. These
+    show the lead how far the coders are from the pilot's alpha before
+    the review, and decide nothing.
+
+    The same measures as the pilot, over the same populations: alpha
+    over every coder on a story, all stories and each civic category
+    against every other answer; alpha with part credit for a crossover;
+    first-pair agreement. Where the practice stories are V1 stories,
+    what the V1 coders reached on them is given beside each.
+    """
+    version = for_round.codebook_version
+    removed = [
+        user_id
+        for user_id, status in standings(version).items()
+        if status == CoderStanding.REMOVED
+    ]
+    decisions = list(
+        ClassificationDecision.objects.filter(
+            cohort__round=for_round, codebook_version=version, is_check=False
+        ).exclude(decided_by_id__in=removed)
+    )
+    stories = answers_by_story(decisions)
+    before = v1_answers(stories) if stories else {}
+
+    def v1(measure, label=None):
+        return measure(before, label) if before else None
+
+    def v1_first_pair(label=None):
+        if not before:
+            return None
+        return cin_metrics.first_pair_agreement(before, label)["rate"]
+
+    every = "every story answered so far, every coder"
+    against = "the category against every other answer, every coder"
+    rows = [("All stories", None, every)] + [
+        (version.shown(label), label, against) for label in GATE_CATEGORIES
+    ]
+    alpha = [
+        {
+            **_reading(
+                name,
+                population,
+                cin_metrics.alpha_with_interval(stories, label),
+                v1(cin_metrics.krippendorff_alpha, label),
+            ),
+            "threshold": RELIABILITY_TARGET,
+        }
+        for name, label, population in rows
+    ]
+    weighted = [
+        _reading(
+            name,
+            population,
+            cin_metrics.alpha_with_interval(
+                stories, label, measure=cin_metrics.weighted_alpha
+            ),
+            v1(cin_metrics.weighted_alpha, label),
+        )
+        for name, label, population in rows
+    ]
+    first_pair = [
+        _reading(
+            "All stories",
+            "every story, its first two coders",
+            cin_metrics.first_pair_agreement(stories),
+            v1_first_pair(),
+        )
+    ] + [
+        _reading(
+            version.shown(label),
+            "stories either of the first two coders put in it",
+            cin_metrics.first_pair_agreement(stories, label),
+            v1_first_pair(label),
+        )
+        for label in GATE_CATEGORIES
+    ]
+    for row in alpha:
+        value = row["value"]
+        row["met"] = None if value is None else value >= RELIABILITY_TARGET
+    return {
+        "stories": len(stories),
+        "answers": len(decisions),
+        "alpha": alpha,
+        "weighted": weighted,
+        "first_pair": first_pair,
+        "crossover_credit": 1 - cin_metrics.CROSSOVER_DISTANCE,
+        "first_pair_reading": GATE_FIRST_PAIR,
+        "v1": bool(before),
+    }
+
+
 def round_answers(for_round):
     """story id -> counted answers in a round, in the order given."""
     return answers_by_story(

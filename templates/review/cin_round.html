@@ -119,6 +119,125 @@
   {% include "review/_geography_round.html" %}
   {% endif %}
 
+  {% if round.is_practice and practice_agreement %}
+  {% comment %}
+  The pilot's figures over the practice answers, as they stand. Computed
+  on each load and never stored (`practice_agreement`): practice answers
+  count toward nothing. Admins only, as is this page; coders never see
+  agreement.
+  {% endcomment %}
+  {% with pa=practice_agreement %}
+  <h2>Agreement so far, as the pilot would measure it</h2>
+  <p>
+    The pilot's figures over the {{ pa.answers }} answer{{ pa.answers|pluralize }}
+    given so far on {{ pa.stories }} stor{{ pa.stories|pluralize:"y,ies" }}.
+    Shown here only: they are worked out each time this page loads, never
+    saved, and count toward nothing. They decide nothing; the practice
+    finishes with its review.
+  </p>
+  <h3>Krippendorff's alpha</h3>
+  <p class="quiet">
+    The measure the pilot passes on: agreement corrected for the matches
+    coders would reach by chance, over every coder on a story. A story
+    every coder rejected is left out.
+  </p>
+  <div class="table-scroll">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th scope="col">Stories</th>
+          <th scope="col">Measured over</th>
+          <th scope="col" class="num">Stories</th>
+          <th scope="col" class="num">Now</th>
+          <th scope="col" class="num">95% interval</th>
+          <th scope="col" class="num">Pilot needs</th>
+          <th scope="col">At the pilot</th>{% if pa.v1 %}
+          <th scope="col" class="num">V1, same stories</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in pa.alpha %}
+        <tr>
+          <th scope="row">{{ row.name }}</th>
+          <td class="quiet">{{ row.population }}</td>
+          <td class="num">{{ row.n }}</td>
+          <td class="num">{% if row.value is None %}&mdash;{% else %}{{ row.value|floatformat:2 }}{% endif %}</td>
+          <td class="num">{% if row.low is None %}&mdash;{% else %}{{ row.low|floatformat:2 }}&ndash;{{ row.high|floatformat:2 }}{% endif %}</td>
+          <td class="num">{{ row.threshold|floatformat:2 }}</td>
+          <td>{% if row.met is None %}No data{% elif row.met %}Would be met{% else %}Would not be met{% endif %}</td>
+          {% if pa.v1 %}<td class="num">{% if row.v1 is None %}&mdash;{% else %}{{ row.v1|floatformat:2 }}{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <h3>With part credit for a second choice</h3>
+  <p class="quiet">
+    A story on which one coder's primary is another's secondary counts as
+    {% widthratio pa.crossover_credit 1 100 %}% of a match, as the label
+    rule values it.
+  </p>
+  <div class="table-scroll">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th scope="col">Stories</th>
+          <th scope="col">Measured over</th>
+          <th scope="col" class="num">Stories</th>
+          <th scope="col" class="num">Now</th>
+          <th scope="col" class="num">95% interval</th>{% if pa.v1 %}
+          <th scope="col" class="num">V1, same stories</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in pa.weighted %}
+        <tr>
+          <th scope="row">{{ row.name }}</th>
+          <td class="quiet">{{ row.population }}</td>
+          <td class="num">{{ row.n }}</td>
+          <td class="num">{% if row.value is None %}&mdash;{% else %}{{ row.value|floatformat:2 }}{% endif %}</td>
+          <td class="num">{% if row.low is None %}&mdash;{% else %}{{ row.low|floatformat:2 }}&ndash;{{ row.high|floatformat:2 }}{% endif %}</td>
+          {% if pa.v1 %}<td class="num">{% if row.v1 is None %}&mdash;{% else %}{{ row.v1|floatformat:2 }}{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <h3>The same answers as percent agreement</h3>
+  <p class="quiet">
+    The share of stories on which the first two coders to answer chose the
+    same category. An alpha of {{ pa.alpha.0.threshold|floatformat:2 }} is
+    about {% widthratio pa.first_pair_reading 1 100 %}%.
+  </p>
+  <div class="table-scroll">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th scope="col">Stories</th>
+          <th scope="col">Measured over</th>
+          <th scope="col" class="num">Stories</th>
+          <th scope="col" class="num">Now</th>
+          <th scope="col" class="num">95% interval</th>{% if pa.v1 %}
+          <th scope="col" class="num">V1, same stories</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in pa.first_pair %}
+        <tr>
+          <th scope="row">{{ row.name }}</th>
+          <td class="quiet">{{ row.population }}</td>
+          <td class="num">{{ row.n }}</td>
+          <td class="num">{% if row.value is None %}&mdash;{% else %}{% widthratio row.value 1 100 %}%{% endif %}</td>
+          <td class="num">{% if row.low is None %}&mdash;{% else %}{% widthratio row.low 1 100 %}&ndash;{% widthratio row.high 1 100 %}%{% endif %}</td>
+          {% if pa.v1 %}<td class="num">{% if row.v1 is None %}&mdash;{% else %}{% widthratio row.v1 1 100 %}%{% endif %}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endwith %}
+  {% endif %}
+
   {% if not round.is_practice and not round.is_geography %}
   <h2>Measured against the finish line</h2>
   <p>
