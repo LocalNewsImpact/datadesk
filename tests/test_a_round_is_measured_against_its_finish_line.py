@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from accounts.models import DATADESK, Grant
 from accounts.privileges import ADMIN
+from review import cin_metrics
 from review.classification import (
     GATE_FIRST_PAIR,
     RELIABILITY_TARGET,
@@ -26,9 +27,11 @@ from review.classification import (
     LeadDecision,
     Round,
     V1Decision,
+    counted_decisions,
     gate,
     hold_review,
     open_round,
+    practice_agreement,
     record_lead_decision,
 )
 
@@ -342,6 +345,69 @@ def test_a_practice_round_is_finished_by_its_review(coders):
         "Every coder has coded every story",
         "The review has been held",
     ]
+
+
+def _practice(coders, rows):
+    """A practice round under V1 with every coder answering each story:
+    `rows` is one tuple of labels per story."""
+    practice = open_round("Practice", Round.PRACTICE)
+    cohort = ClassificationCohort.objects.create(
+        number=1,
+        slug="cohort-1",
+        round=practice,
+        codebook_version=CodebookVersion.v1(),
+    )
+    for i, labels in enumerate(rows):
+        ClassificationSample.objects.create(cohort=cohort, article_id=f"p:{i}")
+        _code(cohort, f"p:{i}", coders, labels)
+    return practice
+
+
+def test_a_practice_round_shows_the_pilots_figures_and_stores_none(coders):
+    """The pilot's measures over the practice answers, live: never in a
+    recorded evaluation, never in a counted figure."""
+    rows = [(_civic(i),) * 3 for i in range(8)] + [
+        ("Sports", "Sports", "Health"),
+        ("Civic Life", "Civic information", "Civic Life"),
+    ]
+    practice = _practice(coders, rows)
+    result = practice_agreement(practice)
+
+    stories = {
+        f"p:{i}": [{"coder": c, "label": label} for c, label in enumerate(labels)]
+        for i, labels in enumerate(rows)
+    }
+    alpha = {r["name"]: r for r in result["alpha"]}
+    assert list(alpha) == ["All stories", "Civic information", "Civic Life"]
+    assert alpha["All stories"]["value"] == pytest.approx(
+        cin_metrics.krippendorff_alpha(stories)
+    )
+    assert alpha["Civic information"]["value"] == pytest.approx(
+        cin_metrics.krippendorff_alpha(stories, "Civic information")
+    )
+    assert alpha["All stories"]["threshold"] == RELIABILITY_TARGET
+    assert alpha["All stories"]["n"] == 10
+    assert [r["name"] for r in result["weighted"]] == list(alpha)
+    assert result["first_pair"][0]["value"] == pytest.approx(0.9)
+    assert (result["stories"], result["answers"], result["v1"]) == (10, 30, False)
+
+    # Nothing stored, and practice still counts toward no figure.
+    assert not GateResult.objects.exists()
+    first = gate(practice)["conditions"][0]["name"]
+    assert first == "Every coder has coded every story"
+    assert not counted_decisions(practice.codebook_version).exists()
+
+
+def test_the_practice_round_page_shows_its_agreement(client, coders):
+    admin = User.objects.create_user("admin", password="x")
+    Grant.objects.create(user=admin, app=DATADESK, role=ADMIN, scope="")
+    client.force_login(admin)
+    practice = _practice(coders, [("Sports",) * 3, ("Civic Life",) * 3])
+    body = client.get(reverse("review:cin_round", args=[practice.pk])).content.decode()
+    assert "Agreement so far, as the pilot would measure it" in body
+    assert "Krippendorff" in body and "never" in body
+    assert "Measured against the finish line" not in body
+    assert not GateResult.objects.exists()
 
 
 def test_a_training_round_passes_when_every_category_has_its_number(coders):

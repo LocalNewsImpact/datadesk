@@ -3410,6 +3410,7 @@ def cin_round(request, pk):
         gate,
         hold_review,
         open_batch,
+        practice_agreement,
         practice_review,
         record_lead_decision,
         round_report,
@@ -3557,6 +3558,10 @@ def cin_round(request, pk):
     if this.is_geography:
         return _geography_round(request, this, context)
     context["review"] = practice_review(this) if this.is_practice else None
+    # Live, and only here: practice answers count toward nothing stored.
+    context["practice_agreement"] = (
+        practice_agreement(this) if this.is_practice else None
+    )
     # As it stands now, unrecorded; and every evaluation recorded so far.
     context["gate"] = gate(this)
     latest = this.gates.first()
