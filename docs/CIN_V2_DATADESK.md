@@ -252,7 +252,7 @@ reviewed → admitted` and, later, `paused` or `removed`.
   are seeded into every Round 3 coder's queue, indistinguishable from
   the rest. They are pilot stories on which all three V2 coders chose
   the same primary, and which that coder has not coded. Per-coder
-  accuracy against them is M11 (WP7). **Pause rule**: a coder is paused
+  misses against them are judged by M11 (WP7). **Pause rule**: a coder is paused
   when their misses reach the smallest k with
   P(X ≥ k | n, p₀) ≤ 0.01, X binomial, n their check stories coded, p₀
   the other coders' pooled miss rate on check stories. At p₀ = 0.10 and
@@ -282,22 +282,37 @@ gate is evaluated (WP8). All exclude practice rounds and removed coders.
 All are computed for V1 (from `V1Decision`) by the same code, so every
 V1/V2 comparison is like for like.
 
-| # | Metric | Definition | Cut by | Interval | Used for |
-| --- | --- | --- | --- | --- | --- |
-| M1 | Pairwise agreement | Share of scored coder pairs with the same primary among the ten categories. A category against a rejection is a mismatch. Two rejections are not scored. **Changes `_agree`**, which counts two identical rejections as agreement today. In a third-on-split round, first-pair decisions only: third-coder pairs exist only where two coders already disagreed | overall, category (pairs where either chose it), round, batch, stratum, dataset | 95%, bootstrap over stories (pairs on one story are not independent) | gates 1–3; monitoring |
-| M2 | First-pair agreement | Share of stories whose first two decisions (by `decided_at`) match on primary | round, batch, category | 95% bootstrap | gate 4 |
-| M3 | V2 − V1 change | M1 under V2 minus M1 under V1 on the same stories, for the 367 civic stories and for the other pilot stories | story group, category | 95% paired bootstrap over stories | gates 1 and 3 |
-| M4 | Krippendorff's alpha (nominal) | Overall and per category (one category vs the rest); random stratum only; handles a varying number of coders | round, dataset | 95% bootstrap | gate target 0.80 |
-| M5 | Cohen's kappa | Model vs the human label on the holdout; coder vs coder where exactly two coded | category | 95% bootstrap | model evaluation |
-| M6 | Label confidence | Thesis rule per story: 0.9, 0.7, or none | category, batch | n/a | share at 0.9 (about 94% expected at the gate); training export |
-| M7 | Left-out stories | Stories with no 0.9 or 0.7 label, counted against every category any coder chose | category, batch | n/a | definition signal |
-| M8 | Per-coder agreement | M1 restricted to first pairs that include the coder (never tiebreak assignments, which are all on split stories) | coder, category | 95% bootstrap | coder review; removal |
-| M9 | Per-coder pace | Median `seconds_spent`, stories per day, rejection rate | coder | n/a | onboarding, workload |
-| M11 | Check-story accuracy | Share of a coder's check stories where their primary equals the known answer | coder | 95% Wilson | pause; removal |
-| M10 | Round size | Two-proportion sample size (`CIN_ROUNDS.md` formula) from baseline, target, confidence, power | round | n/a | shown before a round opens |
+Every calculation is a pure function in `review/cin_metrics.py`, named
+in the table. The scoring rule is shared by all of them: only answers
+within the ten categories are scored; a category against a rejection is
+a mismatch; two rejections are not scored. A tiebreak coder's answers
+are left out of every agreement figure, because a third coder is given
+only the stories two others already split on.
 
-Bootstrap: 2,000 resamples of stories, seeded, so a figure recomputed
-from the same decisions is identical.
+| # | Metric | Function | Definition | Cut by | Interval | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| M1 | Pairwise agreement | `pairwise_agreement` | Share of scored coder pairs, every pair on a story, with the same primary | overall, category (pairs where either chose it) | none: pairs on one story are not independent | Not read by the app. Kept to check the V1 import (below) |
+| M2 | First-pair agreement | `first_pair_agreement`, `weighted_agreement` | Share of stories whose first two decisions (by `decided_at`) match on primary. Per category, over the stories either coder put in it. Over all pilot stories, civic stories are counted at their share of the V1 stories kept (`weighted_agreement`) | round, story group, category | 95% Wilson (one story is one trial); normal approximation for the weighted figure | Shown beside the pilot conditions and the training-round alpha, against V1 and against 83% (`GATE_FIRST_PAIR`, what alpha 0.80 is at chance agreement 0.15). Decides nothing |
+| M3 | V2 − V1 change | `paired_change` | M2 now minus M2 under V1 on the same civic stories | civic stories | 95% paired bootstrap over stories, 2,000 resamples | Recorded with the pilot gate. Decides nothing |
+| M4 | Krippendorff's alpha (nominal) | `krippendorff_alpha`, `alpha_with_interval` | Overall, and per category as the category against every other answer. A rejection is one more value; a story every coder rejected is left out. Handles a different number of coders on each story. Pilot: every coder on a story, on the pilot as drawn. Training round: the first two coders on each story | round, story group (V1, new), category | 95% bootstrap over stories, 500 resamples | **The three pilot conditions, at 0.80** (§1). Training round: shown against 0.80 |
+| M4w | Weighted alpha | `weighted_alpha` | M4 with part credit for a crossover (one coder's primary is the other's secondary): distance 1 − 0.7/0.9 ≈ 0.22 instead of 1, as the label rule values it | as M4, and coder (alpha over the coder's stories against the same with their answers taken out) | as M4 | Reported beside every M4. Decides nothing; where M4 misses and M4w reaches 0.80 on all three conditions, keeping the definitions is the lead's decision (decision 8) |
+| M5 | Cohen's kappa, pooled pairs | `kappa_parts` | (observed − chance) / (1 − chance) over every scored pair of coders on a story, pooled as (first, second) pairs, because coders rotate. Chance from how often each position used each answer. Per category, the category against the rest | overall, category, cohort, coder | none | CIN reporting page; the figure compared with V1's 0.583, computed the same way. Comparable only between rounds drawn the same way |
+| M6 | Label confidence | `settled_label` | Thesis rule per story: 0.9, 0.7, or none | category, batch | n/a | Share labelled at the gate; training export |
+| M7 | Left-out stories | `left_out` | Stories with no 0.9 or 0.7 label, counted against every category any coder chose | category | n/a | Definition signal, not a list to decide |
+| M8 | Per-coder agreement | `coder_agreement` | M2 over the first pairs that include the coder (never tiebreak assignments, which are all on split stories) | coder | 95% Wilson | Coder review |
+| M9 | Per-coder pace | `coder_pace` | Answers, median `seconds_spent`, rejection rate | coder | n/a | Onboarding, workload |
+| M10 | Round size | `stories_needed` | Two-proportion sample size (`CIN_ROUNDS.md` formula) from baseline, target, confidence, power | round | n/a | Tested; not shown in the app |
+| M11 | Check-story pause | `pause_threshold` | A coder's misses on check stories against the smallest k a coder at the other coders' pooled miss rate reaches by chance at most 1% of the time (binomial, WP6) | coder | n/a | **Pauses a coder** |
+| M12 | Secondary use | `secondary_use` | Share of answers with a secondary, by coder and by primary; combinations used; what became of every pair of coders who chose different categories | coder, category | 95% Wilson | Reported with every gate evaluation (decision 8) |
+| M13 | Outlier coders | `kappa_outlier`, `share_outlier` | Kappa: the coder's M5 over their first pairs is at least 0.20 below the M5 of the first pairs they are not in, and a 95% bootstrap interval of the gap (1,000 resamples) excludes zero; from 20 pairs overall, 10 pairs naming a category. Use: the coder chooses a category, or adds a secondary, at 2× everyone else's rate or under half, with a two-proportion test at p < 0.05; from 20 answers | coder, category | as stated | Coder table flags. Decides nothing by itself |
+
+Bootstraps resample whole stories and are seeded, so a figure recomputed
+from the same decisions is identical. Alpha uses 500 resamples because
+it is computed when a page loads and each resample recomputes the
+expected disagreement: on a simulated 770-story pilot the gate's six alphas take
+about 6 s at 500 and 23 s at 2,000, and the interval ends move by less
+than 0.005 between the two. No condition reads an interval; each
+compares the observed figure with its threshold.
 
 Done when: each metric has a unit test against a hand-computed fixture;
 M2 over the 934 V1 stories kept, cohorts A–D, gives: all stories 57.0%;
@@ -318,16 +333,18 @@ groups gives 71.5% of stories at 0.9.
 - **Gate definitions** live on the round's `finish_rule`:
   - Round 1: every coder coded all 20; review held; definition changes
     logged.
-  - Round 2: the four conditions in §1.
+  - Round 2: the three conditions in §1.
   - Round 3: every category has ≥ 250 stories at 0.9 or 0.7, V1 records
-    and new stories together; per-batch alpha below 0.80, over the first two coders on each story, pauses the round
-    and offers a practice round.
+    and new stories together. Alpha over the first two coders on each
+    story (M4) is shown against 0.80; below it, the round page tells the
+    lead to pause and hold another practice round. Nothing pauses
+    automatically.
 - **Coder acceptance record**: every WP6 status change, with who, when
   and the M8 value behind it.
-- **Round page**: the gate panel, its history, M1/M2/M6/M7 tables, the
+- **Round page**: the gate panel, its history, M2/M4/M4w/M6/M7, the
   coder table.
 
-Done when: evaluating the pilot gate writes a `GateResult` with all four
+Done when: evaluating the pilot gate writes a `GateResult` with all three
 conditions and their intervals; a fail names the condition; a pass
 freezes the codebook draft as V2.0.
 
