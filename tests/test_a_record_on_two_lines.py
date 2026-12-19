@@ -120,6 +120,7 @@ class TestTheLookStep:
                 "opt-filter_column": "Type",
                 "opt-hidden_columns": ["Publications"],
                 "opt-list_limit": "3",
+                "opt-page_rows": "25",
             },
         )
         visual.refresh_from_db()
@@ -128,6 +129,7 @@ class TestTheLookStep:
         assert config["filter_column"] == "Type"
         assert config["hidden_columns"] == "Publications"
         assert config["list_limit"] == "3"
+        assert config["page_rows"] == "25"
 
     def test_a_column_it_does_not_have_is_refused(self, client, author):
         visual = self._table(author)

@@ -895,6 +895,18 @@ CHART_TYPES = (
                 ),
                 values=(("", "All of them"), ("3", "3"), ("5", "5"), ("10", "10")),
             ),
+            # THE PAGE IS 100 ROWS UNLESS SAID OTHERWISE. A table embedded in
+            # a report is one figure among paragraphs; a hundred rows of it
+            # is several screens to scroll past before the next sentence.
+            # Unset writes nothing, so every table saved before this draws
+            # as it did.
+            Option(
+                "page_rows",
+                "Rows per page",
+                "choice",
+                note="The rest are a page away, and the filter searches them all.",
+                values=(("", "100"), ("10", "10"), ("25", "25"), ("50", "50")),
+            ),
         ),
         encoding=NOT_QUANTITATIVE,
         functions=("Reference tool",),

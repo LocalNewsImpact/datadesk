@@ -919,8 +919,9 @@
   // and Values begin, and guessing from the values fails on a year. With
   // "Group rows" ticked, every Row but the last is a group, and the first
   // Row is one displayed row each -- see stackRows.
-  //: Rows a table draws at once. The rest are a page away, not gone.
-  const PAGE = 100;
+  //: Rows a table draws at once unless its config says otherwise
+  //: (`page_rows`). The rest are a page away, not gone.
+  const PAGE_DEFAULT = 100;
 
   // A LINK IN A CELL is written the way Datawrapper and every Markdown
   // reader write one: `[headline](https://...)`. An uploaded list of
@@ -1031,6 +1032,8 @@
     const hidden = new Set(csvOf(config && config.hidden_columns));
     const cols = every.filter((c) => !hidden.has(c) && !detail.includes(c) && c !== chipCol);
     const limit = parseInt((config && config.list_limit) || "0", 10) || 0;
+    const asked = parseInt((config && config.page_rows) || "0", 10);
+    const PAGE = asked > 0 ? asked : PAGE_DEFAULT;
     // A column is a number when every value in it is, so one "n/a" in a
     // column of counts sorts it as text rather than sorting it wrongly.
     const numeric = new Set(cols.filter((c) => rows.some(

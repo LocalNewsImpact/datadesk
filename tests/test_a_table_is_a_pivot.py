@@ -619,9 +619,21 @@ class TestEveryRowCanBeReached:
 
     def test_a_table_pages_rather_than_stopping(self):
         source = CHART.read_text()
-        assert "const PAGE = 100;" in source
+        assert "const PAGE_DEFAULT = 100;" in source
         assert "function onePage(items)" in source
         assert 'next.textContent = "Next \\u203A"' in source
+
+    def test_the_page_is_the_size_the_author_chose(self):
+        """A table in a report is one figure among paragraphs: 25 rows, the
+        rest a page away. Unset, the page is the 100 it always was."""
+        from visuals.types import BY_ID
+
+        source = CHART.read_text()
+        start = source.index("function oneTable(")
+        body = source[start : source.index("function creditLine(", start)]
+        assert 'parseInt((config && config.page_rows) || "0", 10)' in body
+        assert "const PAGE = asked > 0 ? asked : PAGE_DEFAULT;" in body
+        assert "page_rows" in [o.id for o in BY_ID["table"].options]
 
     def test_sorting_and_filtering_go_back_to_the_first_page(self):
         source = CHART.read_text()
