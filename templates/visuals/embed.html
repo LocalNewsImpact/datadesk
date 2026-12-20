@@ -21,10 +21,16 @@
   unless it has been pinned, when the publisher asked for a particular
   ground and the host's must not show through it. A light chart on a dark
   page is not a light chart.
+
+  The padding keeps the title, legend, source line and "View data" off the
+  edge of the frame. With none, a host that draws a border round the frame,
+  a pinned ground, or a screenshot of the frame shows the text touching
+  the edge. The chart measures the room left inside the padding, so it
+  narrows by the same amount rather than overflowing.
   {% endcomment %}
   <style>
     body { background: {% if theme_stamp %}var(--bg){% else %}transparent{% endif %}; }
-    main { padding: 0; }
+    main { padding: var(--s-4); }
   </style>
 </head>
 <body>
