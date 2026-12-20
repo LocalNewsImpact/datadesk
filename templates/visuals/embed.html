@@ -22,6 +22,11 @@
   ground and the host's must not show through it. A light chart on a dark
   page is not a light chart.
 
+  The pinned ground is the surface colour, not the page colour. Datadesk
+  draws a visual on a surface-coloured card, so that is the ground its
+  author saw. The page colour is the grey around that card; painted into
+  a frame on a white host it reads as a tinted panel.
+
   The padding keeps the title, legend, source line and "View data" off the
   edge of the frame. With none, a host that draws a border round the frame,
   a pinned ground, or a screenshot of the frame shows the text touching
@@ -29,7 +34,7 @@
   narrows by the same amount rather than overflowing.
   {% endcomment %}
   <style>
-    body { background: {% if theme_stamp %}var(--bg){% else %}transparent{% endif %}; }
+    body { background: {% if theme_stamp %}var(--surface){% else %}transparent{% endif %}; }
     main { padding: var(--s-4); }
   </style>
 </head>
