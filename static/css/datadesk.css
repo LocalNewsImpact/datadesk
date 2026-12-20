@@ -2661,6 +2661,10 @@ table.rec-table.queue-rows tbody th .rec-read { overflow-wrap: anywhere; }
 .queue-rows .history-item { display: block; }
 .queue-rows .history-item.pending { font-style: italic; }
 .queue-rows .history.first { color: var(--text-3); }
+/* A ruling a person already made. Marked where it took the story out of
+   local reporting, because a restore from this row undoes it. */
+.queue-rows .history.ruled-out { border-left: 3px solid var(--tone-warn); padding-left: .5rem; color: var(--text); }
+.queue-rows .history.ruled-out strong { display: block; }
 .queue-rows .wire-note .chip { font-size: .7rem; }
 
 /* ===========================================================================

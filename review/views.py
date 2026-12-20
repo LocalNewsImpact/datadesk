@@ -758,11 +758,18 @@ def queue(request):
         decided = dispositions.decisions_for([a.id for a in page])
         # What each has been through before, one query for the page.
         history = dispositions.history_for(list(page))
+        # And every ruling a person already made on each, whatever it was
+        # asked at the time. `decided` above finds only an answer to the
+        # question the row is asking NOW, so a story ruled wire and later
+        # asked "is this a story?" was drawn as never decided.
+        rulings = dispositions.rulings_for([a.id for a in page])
         for article in page:
             article.decision = decided.get(
                 (str(article.id), dispositions.current_question(article, article.stage))
             )
             article.history = history.get(str(article.id), [])
+            article.rulings = rulings.get(str(article.id), [])
+            article.ruled_out_before = [r for r in article.rulings if r["excluded"]]
         # Clustered by publisher, the way the proposals queue clusters by
         # record: one header, then the rows under it. Fifty separate cards
         # each repeating the same publisher is fifty headings to read past,
