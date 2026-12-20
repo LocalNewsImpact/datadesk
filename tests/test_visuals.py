@@ -1136,7 +1136,7 @@ def test_a_pinned_embed_paints_its_own_ground(client, visual, author):
     assert "background: transparent" in loose
 
     pinned = client.get(f"/embed/{visual.uuid}/?theme=light").content.decode()
-    assert "background: var(--bg)" in pinned
+    assert "background: var(--surface)" in pinned
     assert "background: transparent" not in pinned
 
 
