@@ -633,14 +633,19 @@
           fxDomain = order;
           // The label somebody wrote for the category goes with the
           // category onto the facet axis.
-          xScale = { domain, tickSize: 0 };
+          //
+          // No axis under the bars. It named the series under every
+          // bar of every group -- "Local articles", "Newsrooms
+          // publishing", seven times over, slanted to fit -- and the
+          // key above the chart already says which colour is which.
+          xScale = { domain, axis: null };
         } else {
           xScale.domain = order;
         }
         // Upright labels would collide; rotate and reserve the depth.
-        // Counted across every facet, because that is how many labels
-        // are drawn.
-        const ticks = bandValues.length * (grouped ? order.length : 1);
+        // A group draws no labels under its bars, so it has none to
+        // rotate.
+        const ticks = grouped ? 0 : bandValues.length;
         if (ticks > 8) {
           xScale.tickRotate = -45;
           marginBottom = Math.min(160, 40 + 5.2 * (room(bandValues) - 16) / 6.6);
@@ -673,9 +678,14 @@
       // here the ordering computed above reached nothing, and the label
       // somebody wrote for the category stayed on an axis now showing the
       // series.
+      //
+      // Under the groups, where a bar chart's categories are read, and
+      // with no label unless somebody wrote one. Along the top the
+      // column's own name was drawn through the middle category:
+      // "Day" on top of "Wednesday".
       ...(fxDomain
-        ? { fx: { domain: fxDomain, label: config.xlabel || undefined,
-                  tickSize: 0 } }
+        ? { fx: { domain: fxDomain, axis: "bottom",
+                  label: config.xlabel || null, tickSize: 0 } }
         : {}),
       ...(fyDomain
         ? { fy: { domain: fyDomain, label: config.xlabel || undefined,
