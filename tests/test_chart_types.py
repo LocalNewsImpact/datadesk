@@ -778,7 +778,9 @@ def test_a_group_keeps_one_order_and_room_for_its_names():
     arrived as "Jacksc".
     """
     assert "yDomain = domain;" in JS
-    assert "xScale = { domain, tickSize: 0 };" in JS
+    # The upright group keeps the colour order too; it draws no axis under
+    # the bars, because the key names the series.
+    assert "xScale = { domain, axis: null };" in JS
     assert "const bandValues = grouped ? domain : order;" in JS
     assert "marginLeft = room(bandValues);" in JS
     assert "marginRight = room(order);" in JS
