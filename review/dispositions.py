@@ -247,6 +247,66 @@ def history_for(articles):
     return history
 
 
+#: A ruling, in a reviewer's words, by the verb that made it. A verb not
+#: here is shown as written.
+_RULED = {
+    "restore": "sent back as a story",
+    "accept": "left as it was",
+    "reextract": "sent to be extracted again",
+    "fetch_again": "asked for a new fetch",
+    "fetch_logged_in": "asked for a logged-in fetch",
+}
+
+
+def rulings_for(article_ids):
+    """Every ruling a person has already made on these stories, oldest first.
+
+    {article id: [{"at", "by", "what", "why", "excluded"}]}.
+
+    NOT keyed on the question, which is what `decisions_for` does and what
+    hid these. A decision answers one question, so a story ruled `wire` in
+    September and later carried to `not_article` came back asking a new
+    one -- "is this a story?" -- and its row showed nothing: no decision,
+    and "No earlier attempts". The reviewer said yes, it is a story, and
+    the restore sent it through classification as if new. On 2026-12-06
+    that returned 93 Missouri stories a person had ruled wire to the local
+    set.
+
+    `excluded` marks a ruling that took the story OUT of local reporting
+    (wire, obituary, opinion ...). It is what the row warns about: a
+    restore from here undoes a decision somebody made.
+    """
+    from review.models import ReviewDecision
+
+    rulings = {str(i): [] for i in article_ids}
+    rows = ReviewDecision.objects.filter(
+        subject_type="article", subject_id__in=list(rulings)
+    ).order_by("decided_at")
+    for row in rows.select_related("decided_by"):
+        # A rejection names what the story is instead. One that leaves it
+        # in the export (a paywall stub kept unenriched) excluded nothing.
+        excluded = (
+            row.verb == REJECT
+            and bool(row.after)
+            and row.after not in EXPORTED_STATUSES
+        )
+        what = (
+            f"ruled {row.after.replace('_', ' ')}"
+            if excluded
+            else _RULED.get(row.verb, row.verb.replace("_", " "))
+        )
+        rulings[row.subject_id].append(
+            {
+                "at": row.decided_at,
+                "by": getattr(row.decided_by, "username", "") or "",
+                "what": what,
+                "why": (row.reason or "").strip(),
+                "excluded": excluded,
+            }
+        )
+    return rulings
+
+
 def decisions_for(article_ids):
     """The decision on each question asked of these articles.
 

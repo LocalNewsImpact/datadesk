@@ -139,13 +139,27 @@ marked on the way down.
           was asked to work on it again, and what came of it. A story that
           comes back after a failed re-fetch looked like a first visit.
           {% endcomment %}
+          {% comment %}
+          And what a PERSON already ruled about it, whatever the queue was
+          asking then. A story ruled wire in September came back in
+          December as "is this a story?" with nothing on its row to say
+          so; the answer was yes, and the wire ruling was lost.
+          {% endcomment %}
+          {% if article.rulings %}
+          <span class="sub history rulings{% if article.ruled_out_before %} ruled-out{% endif %}">
+            {% if article.ruled_out_before %}<strong>Already ruled out of local reporting.</strong> Sending it back as a story undoes that.{% else %}Ruled before:{% endif %}
+            {% for r in article.rulings %}
+            <span class="history-item">{{ r.at|date:"M j, Y" }} · {{ r.what }}{% if r.by %} ({{ r.by }}){% endif %}{% if r.why %}: {{ r.why }}{% endif %}</span>
+            {% endfor %}
+          </span>
+          {% endif %}
           {% if article.history %}
           <span class="sub history">Before:
             {% for h in article.history %}
             <span class="history-item{% if not h.done %} pending{% endif %}">{{ h.at|date:"M j" }} · {{ h.what }}{% if h.by %} ({{ h.by }}){% endif %} → {{ h.came_to }}</span>
             {% endfor %}
           </span>
-          {% else %}
+          {% elif not article.rulings %}
           <span class="sub history first">No earlier attempts</span>
           {% endif %}
         </td>
