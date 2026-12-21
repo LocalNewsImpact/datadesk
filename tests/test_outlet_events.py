@@ -177,18 +177,23 @@ class TestTheCurrentState:
         assert o.status == "merged"
         assert (o.merged_into, o.on_map) == ("plattecitizen.com", False)
 
-    def test_an_import_does_not_undo_a_recorded_sale(self, editor, tmp_path):
+    def test_an_import_does_not_undo_a_recorded_sale(
+        self, crawler_schema, editor, tmp_path
+    ):
         """The file says what the crawler knew when it was built. A sale
-        recorded since is laid back on top, or every import erased it."""
+        recorded since is laid back on top, or every import erased it. One we
+        do not crawl is not rewritten at all."""
         from visuals.outlets import import_registry
 
         path = tmp_path / "registry.csv"
         with open(path, "w", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=["outlet_id", "outlet", "owner", "map"])
+            cols = ["outlet_id", "source_id", "outlet", "owner", "map"]
+            w = csv.DictWriter(fh, fieldnames=cols)
             w.writeheader()
             w.writerow(
                 {
                     "outlet_id": "o-weston",
+                    "source_id": "s-elsewhere",
                     "outlet": "Weston Chronicle",
                     "owner": "Jim and Beth McPherson",
                     "map": "yes",
@@ -342,6 +347,17 @@ class TestThePages:
         lines = response.content.decode().splitlines()
         assert lines[0].split(",") == list(EXPORT)
         assert lines[1].startswith("2026-09-01,by,")
+
+    def test_the_csv_puts_each_value_under_its_column(self, editor):
+        """The rows skipped `new_status`, so every column after it was one to
+        the left of its heading."""
+        record(editor, {**SALE, "outlet_name": "Weston Chronicle"})
+        client = Client()
+        client.force_login(editor)
+        text = client.get("/outlets/events/?format=csv").content.decode()
+        row = next(csv.DictReader(text.splitlines()))
+        assert row["evidence_url"] == SALE["evidence_url"]
+        assert row["origin"] == "form"
 
     def test_the_list(self, editor):
         _outlet()

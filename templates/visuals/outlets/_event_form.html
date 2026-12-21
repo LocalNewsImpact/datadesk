@@ -52,6 +52,29 @@ registry does not hold; `outlet` is absent on the second.
   <p class="hint">A reviewed status is what the outlet is — replica, print, a duplicate —
   and with "how the outlet stands now" ticked it replaces the status the registry file gives it.
   A merged or duplicate outlet names what it is part of in "Merged into".</p>
+  {% if outlet and not outlet.crawled %}
+  <fieldset>
+    <legend>Correct the record (for "Correction")</legend>
+    <label class="stacked">Address
+      <input type="text" name="new_address" value="{{ values.new_address|default:'' }}"
+             placeholder="509 Main St, Van Buren, MO 63965"></label>
+    <div class="action-bar">
+      <label>Latitude <input type="text" inputmode="decimal" name="new_lat" value="{{ values.new_lat|default:'' }}"></label>
+      <label>Longitude <input type="text" inputmode="decimal" name="new_lon" value="{{ values.new_lon|default:'' }}"></label>
+    </div>
+    <div class="action-bar">
+      <label>Website <input type="text" name="new_host" value="{{ values.new_host|default:'' }}"></label>
+      <label>Town <input type="text" name="new_city" value="{{ values.new_city|default:'' }}"></label>
+      <label>County <input type="text" name="new_county" value="{{ values.new_county|default:'' }}"></label>
+    </div>
+    <p class="hint">Only what is wrong; an empty box changes nothing. A name is corrected in
+    "New name" above. Type <code>none</code> to clear an address or a website. Leave the point
+    empty to look the address up; one that is not found, or a P.O. box, is drawn at the town.</p>
+  </fieldset>
+  {% elif outlet %}
+  <p class="hint">We crawl this outlet: correct its name, address, website, town or county on
+  <a href="{% url 'datasets:source_edit' outlet.source_id %}">its source page</a>.</p>
+  {% endif %}
   <label class="stacked">Source
     <input type="url" name="evidence_url" value="{{ values.evidence_url|default:'' }}"
            placeholder="https://mopress.com/stories/…"></label>
@@ -60,7 +83,7 @@ registry does not hold; `outlet` is absent on the second.
   {% if outlet %}
   <label class="checkbox"><input type="checkbox" name="sets_current" value="1"
          {% if values.sets_current %}checked{% endif %}>
-    This is how the outlet stands now — update its owner, status or name here
+    This is how the outlet stands now — update the registry here
     {% if outlet.source_id %}and in the crawler's publisher record{% endif %}.</label>
   <p class="hint">Leave it off for history: a sale in 2018 that the record already reflects.</p>
   {% endif %}

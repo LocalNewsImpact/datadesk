@@ -211,6 +211,13 @@ def centroid(geoid):
     return _load_centroids().get((geoid or "").strip(), (None, None))
 
 
+def town_centroid(state, city):
+    """(lat, lon) of a town named in a state, or (None, None)."""
+    from datasets.places import place_geoid
+
+    return centroid(place_geoid(state_code(state), city))
+
+
 def canonical_county(state, name):
     """(fips, canonical_name) for a county in a state, or (None, None).
 

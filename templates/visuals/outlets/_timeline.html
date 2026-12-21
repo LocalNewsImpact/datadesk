@@ -20,6 +20,10 @@
         {% if e.merged_into %} — into {{ e.merged_into }}{% endif %}
         {% if e.new_name %} — now {{ e.new_name }}{% endif %}
         {% if e.new_status %} — {{ e.new_status }}{% endif %}
+        {% if e.new_address %} — address: {{ e.new_address }}{% endif %}
+        {% if e.new_host %} — website: {{ e.new_host }}{% endif %}
+        {% if e.new_city %} — town: {{ e.new_city }}{% endif %}
+        {% if e.new_county %} — county: {{ e.new_county }}{% endif %}
         {% if e.retracts %} — withdraws “{{ e.retracts }}”{% endif %}
         {% if e.retracted_by.all %} <em>(retracted)</em>{% endif %}
         {% if e.note %}<div class="hint">{{ e.note }}</div>{% endif %}

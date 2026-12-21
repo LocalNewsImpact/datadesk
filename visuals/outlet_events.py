@@ -14,6 +14,7 @@ from urllib.request import urlopen
 from django.db import transaction
 
 from audit.models import AuditLogEntry
+from datasets.geo import canonical_county, town_centroid
 from visuals.models import Outlet, OutletEvent
 
 E = OutletEvent
@@ -40,8 +41,19 @@ IDENTITY = (
     "merged_into",
     "new_name",
     "new_status",
+    "new_address",
+    "new_host",
+    "new_city",
+    "new_county",
     "evidence_url",
 )
+
+#: What a correction may set on an outlet we do not crawl, beside its owner
+#: and its name.
+CORRECTS = ("new_address", "new_host", "new_city", "new_county")
+#: The fields a correction may empty, and the word that empties them.
+CLEARABLE = ("new_address", "new_host")
+CLEAR = "none"
 
 FIELDS = (
     "outlet_id",
@@ -54,6 +66,12 @@ FIELDS = (
     "merged_into",
     "new_name",
     "new_status",
+    "new_address",
+    "new_host",
+    "new_city",
+    "new_county",
+    "new_lat",
+    "new_lon",
     "evidence_url",
     "note",
     "sets_current",
@@ -113,10 +131,79 @@ def clean(data):
         errors.append("An event is recorded once it has happened.")
     if text["event"] != E.CORRECTION and not (text["evidence_url"] or text["note"]):
         errors.append("Say where this came from: a link or a note.")
-    fields = {**text, "effective_date": when}
+    if text["event"] != E.CORRECTION and any(
+        text[f] for f in (*CORRECTS, "new_lat", "new_lon")
+    ):
+        errors.append("Only a correction sets an address, website, town or county.")
+    for field in CLEARABLE:
+        if text[field].lower() == CLEAR:
+            text[field] = CLEAR
+    point, wrong = _point(text)
+    errors.extend(wrong)
+    fields = {**text, **point, "effective_date": when}
     sets = data.get("sets_current")
     fields["sets_current"] = str(sets).strip().lower() in ("1", "true", "yes", "on")
     return fields, errors
+
+
+def _point(text):
+    """({new_lat, new_lon}, errors): the typed point, or two Nones."""
+    point = {"new_lat": None, "new_lon": None}
+    typed = [text["new_lat"], text["new_lon"]]
+    if not any(typed):
+        return point, []
+    if text["new_address"] in ("", CLEAR):
+        return point, ["A point goes with the address it is the point of."]
+    try:
+        lat, lon = (float(v) for v in typed)
+    except ValueError:
+        return point, ["A point is a latitude and a longitude, both numbers."]
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return point, ["That latitude and longitude are not on the map."]
+    return {"new_lat": lat, "new_lon": lon}, []
+
+
+def _against_registry(fields):
+    """What is wrong with a correction, given the outlet it corrects."""
+    if fields["event"] != E.CORRECTION:
+        return []
+    named = [f for f in (*CORRECTS, "new_name") if fields[f]]
+    if not named:
+        return []
+    outlet = Outlet.objects.filter(outlet_id=fields["outlet_id"]).first()
+    if outlet is None:
+        return ["A correction to a record needs an outlet the registry holds."]
+    if outlet.crawled:
+        # `sources` is canonical for these: a correction here would leave the
+        # crawler's record wrong and the two disagreeing.
+        return [
+            f"{outlet.name} is one we crawl. Correct its name, address, website, "
+            "town or county on its source page."
+        ]
+    county = fields["new_county"]
+    if county and canonical_county(outlet.state, county)[0] is None:
+        return [f"{outlet.state} has no county named {county}."]
+    return []
+
+
+def _placed_at(fields):
+    """Fill in where a corrected address is, from the Census geocoder.
+
+    A post-office box or an address it does not know is left without a point,
+    and the outlet is drawn at its town. OpenStreetMap is not asked: its
+    answer for a street it knows and a number it does not is the middle of
+    the road.
+    """
+    from review import geocode
+
+    if fields["new_address"] in ("", CLEAR) or fields["new_lat"] is not None:
+        return
+    try:
+        hits = geocode.census(fields["new_address"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return
+    if hits:
+        fields["new_lat"], fields["new_lon"] = hits[0]["lat"], hits[0]["lon"]
 
 
 def record(actor, data, origin="form", retracts=None):
@@ -133,8 +220,10 @@ def record(actor, data, origin="form", retracts=None):
     fields, errors = clean(data)
     if retracts is None and fields["event"] == E.RETRACTION:
         errors.append("A retraction names the event it withdraws.")
+    errors.extend(_against_registry(fields))
     if errors:
         raise EventError(errors)
+    _placed_at(fields)
     with transaction.atomic():
         if retracts is not None:
             # Under the withdrawn event's row lock: checked outside the
@@ -216,6 +305,37 @@ def _apply(outlet, event):
         )
         outlet.status_basis = event.note or dict(E.STATUSES)[event.new_status]
         outlet.category, outlet.on_map = _placed(outlet, event.new_status)
+    if event.event == E.CORRECTION:
+        _correct(outlet, event)
+
+
+def _correct(outlet, event):
+    """Lay a correction's name, address, website, town and county."""
+
+    def value(field):
+        said = getattr(event, field)
+        return "" if said == CLEAR else said
+
+    if event.new_name:
+        outlet.name = event.new_name
+    if event.new_host:
+        outlet.host = value("new_host")
+    if event.new_city:
+        outlet.city = event.new_city
+    if event.new_county:
+        fips, name = canonical_county(outlet.state, event.new_county)
+        if fips:
+            outlet.county, outlet.county_fips = name, fips
+    if event.new_address:
+        outlet.address = value("new_address")
+    if event.new_lat is not None:
+        outlet.lat, outlet.lon = event.new_lat, event.new_lon
+        outlet.location_basis = "address"
+    elif event.new_address or (event.new_city and outlet.location_basis != "address"):
+        # The old point was the old address's, or the old town's.
+        lat, lon = town_centroid(outlet.state, outlet.city)
+        outlet.lat, outlet.lon = lat, lon
+        outlet.location_basis = "missing" if lat is None else "town centroid"
 
 
 #: Statuses drawn on the outlet map, each in its own colour. Every other
@@ -244,7 +364,21 @@ _FROM_FILE = {
     "merged_into": "merged_into",
     "name": "outlet",
     "category": "map_category",
+    "address": "address",
+    "host": "host",
+    "city": "city",
+    "county": "county",
+    "county_fips": "county_fips",
+    "location_basis": "location_basis",
 }
+_POINT = ("lat", "lon")
+
+
+def _number(value):
+    try:
+        return float(value) if value not in (None, "") else None
+    except ValueError:
+        return None
 
 
 def apply_current(outlet_ids=None):
@@ -273,11 +407,14 @@ def apply_current(outlet_ids=None):
     changed = 0
     for outlet in rows:
         mine = events.get(outlet.outlet_id, [])
-        was = {f: getattr(outlet, f) for f in (*_FROM_FILE, "on_map")}
+        was = {f: getattr(outlet, f) for f in (*_FROM_FILE, *_POINT, "on_map")}
         file = outlet.row or {}
         for field, column in _FROM_FILE.items():
             if column in file:
                 setattr(outlet, field, file.get(column) or "")
+        for field in _POINT:
+            if field in file:
+                setattr(outlet, field, _number(file.get(field)))
         if "map" in file:
             outlet.on_map = file.get("map") == "yes"
         for event in mine:
@@ -346,6 +483,7 @@ def load(actor, rows, origin="backfill"):
     cleaned, errors = [], []
     for n, row in enumerate(rows, start=2):
         fields, problems = clean(row)
+        problems = problems or _against_registry(fields)
         if problems:
             errors.append(f"line {n}: {'; '.join(problems)}")
         cleaned.append(fields)

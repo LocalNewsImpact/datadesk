@@ -9,6 +9,7 @@
     <dt>Owner</dt><dd>{{ outlet.owner|default:"—" }}</dd>
     <dt>Status</dt><dd>{{ outlet.status|default:"—" }}{% if outlet.merged_into %} into {{ outlet.merged_into }}{% endif %}</dd>
     <dt>Town</dt><dd>{{ outlet.city|default:"—" }}, {{ outlet.county|default:"—" }} County</dd>
+    <dt>Address</dt><dd>{{ outlet.address|default:"—" }}{% if outlet.location_basis %} <span class="hint">(placed by {{ outlet.location_basis }})</span>{% endif %}</dd>
     <dt>Website</dt><dd>{{ outlet.host|default:"—" }}</dd>
     <dt>On the map</dt><dd>{% if outlet.on_map %}yes, {{ outlet.category }}{% else %}no{% if outlet.category %} ({{ outlet.category }}){% endif %}{% endif %}</dd>
   </dl>
