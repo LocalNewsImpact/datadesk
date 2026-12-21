@@ -36,6 +36,14 @@
   <style>
     body { background: {% if theme_stamp %}var(--surface){% else %}transparent{% endif %}; }
     main { padding: var(--s-4); }
+    {% if without_headline %}
+    {# ?headline=off: the page around this carries its own. Here and not in #}
+    {# a renderer, so every kind of visual obeys it. The subtitle stays -- #}
+    {# it says how to read the chart -- and so does "View data", which #}
+    {# names the source above the table. #}
+    .dd-title, .dd-source { display: none; }
+    .dd-footer { justify-content: flex-end; }
+    {% endif %}
   </style>
 </head>
 <body>

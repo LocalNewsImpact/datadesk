@@ -21,7 +21,7 @@ def public_url(visual, host=EMBED_HOST, query=""):
     return f"https://{host}/visuals/{visual.uuid}/{query}"
 
 
-def snippet(visual, host=EMBED_HOST, version=None, theme=None):
+def snippet(visual, host=EMBED_HOST, version=None, theme=None, headline=True):
     """The placeholder and the script, as plain text.
 
     Addressed by uuid, never by slug. The slug is unique, editable and
@@ -43,6 +43,10 @@ def snippet(visual, host=EMBED_HOST, version=None, theme=None):
     inside somebody else's article: a light article on a reader's dark
     laptop got a dark chart dropped into the middle of it. The publisher
     knows what their page looks like; the reader's laptop does not.
+
+    `headline=False` leaves the headline and the source line to the page it
+    is pasted into. The link inside does not carry it: that lands on the
+    visual's own page, which has to say what it is.
     """
     # Unset means "whatever the visual was built as", not "ask the
     # reader": somebody who chose light in the builder chose it for the
@@ -59,6 +63,8 @@ def snippet(visual, host=EMBED_HOST, version=None, theme=None):
     if theme in ("light", "dark"):
         attrs += f' data-theme="{theme}"'
         params.append(f"theme={theme}")
+    if not headline:
+        attrs += ' data-headline="off"'
     query = f"?{'&'.join(params)}" if params else ""
     return (
         f'<div class="datadesk-visual" data-visual="{visual.uuid}"{attrs}>'
