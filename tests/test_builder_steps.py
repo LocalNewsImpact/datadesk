@@ -2335,6 +2335,9 @@ def test_an_embed_without_a_version_follows_what_is_published(
     for theme in ("auto", "light", "dark"):
         assert "v=" not in snippets[f"{theme}|latest"], f"{theme}: latest is pinned"
         assert "v=1" in snippets[f"{theme}|pinned"], f"{theme}: pinned has no version"
+        assert "data-headline" not in snippets[f"{theme}|latest"]
+        off = snippets[f"{theme}|pinned|off"]
+        assert 'data-headline="off"' in off and 'data-version="1"' in off
 
     # ...and the choice is on the page, not just in the payload.
     assert 'name="embed-version"' in body

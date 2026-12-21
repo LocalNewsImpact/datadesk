@@ -31,6 +31,8 @@
     if (version) params.push("v=" + encodeURIComponent(version));
     var theme = node.getAttribute("data-theme");
     if (theme === "light" || theme === "dark") params.push("theme=" + theme);
+    // For a page that prints its own figure title and source.
+    if (node.getAttribute("data-headline") === "off") params.push("headline=off");
 
     var src = ORIGIN + "/embed/" + encodeURIComponent(slug) + "/";
     if (params.length) src += "?" + params.join("&");

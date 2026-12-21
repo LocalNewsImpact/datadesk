@@ -36,7 +36,9 @@ and the two feeds being the only public routes, for published visuals
 only; the same routes are served by UUID from the `datadesk-data` service
 on data.localnewsimpact.org (`SERVICE_ROLE=data`, `datadesk/urls_data.py`). Publishing pins a data snapshot;
 embeds serve the pin (`?live=1` works only where a visual opts in), so
-a published report never changes under its readers. The March
+a published report never changes under its readers. An embed takes `?v=` (one
+version for good), `?theme=light|dark`, and `?headline=off`, which leaves the
+headline and the source line to the page around it. The March
 story-geography map becomes the first registration once its assets
 (`gs://mizzou-news-maps-data`) are reachable from a deployed
 environment.

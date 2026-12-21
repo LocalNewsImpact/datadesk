@@ -1792,14 +1792,20 @@ def publish_panel(visual, post=None, actor=None):
             # setting on the Look step, and since that step's setting did
             # not reach the public page either, the chart's own answer
             # was unreachable from both directions.
-            "match|latest": snippet(visual),
-            "auto|latest": snippet(visual, theme=""),
-            "light|latest": snippet(visual, theme="light"),
-            "dark|latest": snippet(visual, theme="dark"),
-            "match|pinned": snippet(visual, version=pinned_version),
-            "auto|pinned": snippet(visual, theme="", version=pinned_version),
-            "light|pinned": snippet(visual, theme="light", version=pinned_version),
-            "dark|pinned": snippet(visual, theme="dark", version=pinned_version),
+            #
+            # Each once more with "|off", for a page that prints its own
+            # figure title and source.
+            f"{name}|{promise}{suffix}": snippet(
+                visual, theme=theme, version=version, headline=headline
+            )
+            for name, theme in (
+                ("match", None),
+                ("auto", ""),
+                ("light", "light"),
+                ("dark", "dark"),
+            )
+            for promise, version in (("latest", None), ("pinned", pinned_version))
+            for suffix, headline in (("", True), ("|off", False))
         },
         # What this SNIPPET does, which starts at inheriting. Not the
         # visual's own setting: that one belongs to the Look step, and

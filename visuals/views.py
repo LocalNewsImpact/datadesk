@@ -301,6 +301,17 @@ def _theme_for(request, visual):
     return chosen if chosen in _THEME_STAMPS else None
 
 
+def _without_headline(request):
+    """Whether this embed leaves its headline and source line to the page.
+
+    `?headline=off`. A report that carries the same visual under its own
+    figure title printed every headline twice, and the source and version
+    under each of them. The default keeps both: an embed on a page that says
+    neither has to say what it is and whose it is.
+    """
+    return request.GET.get("headline", "").strip().lower() == "off"
+
+
 def _asked_for_version(request):
     """The `?v=` a reader pinned, or None for whatever is current.
 
@@ -781,6 +792,7 @@ def embed(request, slug=None, uuid=None):
             "feed": _feed_url(visual, by_uuid=uuid is not None, version=asked),
             "stamp": "",
             "theme_stamp": _theme_for(request, visual),
+            "without_headline": _without_headline(request),
             "geo_preload": _geo_preload(visual),
             "libs": libs_for(visual.render_config.get("kind")),
             "credit_name": credit[0],
