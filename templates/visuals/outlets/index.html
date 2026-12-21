@@ -21,7 +21,8 @@
       </select>
     </label>
     <button type="submit">Search</button>
-    {% if may_record %}<a class="button" href="{% url 'visuals:outlet_event_new' %}">Record an event for an outlet not listed</a>{% endif %}
+    {% if may_record %}<a class="button" href="{% url 'visuals:outlet_new' %}">Add an outlet</a>
+    <a class="button" href="{% url 'visuals:outlet_event_new' %}">Record an event for an outlet not listed</a>{% endif %}
   </form>
 
   {% if total > outlets|length %}

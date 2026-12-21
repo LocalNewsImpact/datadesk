@@ -165,8 +165,11 @@ def export(out):
     {file name: rows written}.
 
     reviewer_corrections.csv -- the corrections in force.
-    registry_founded.csv -- each outlet's launch, from its `launched` events:
-        the year a newsroom the catalogue never filmed was founded.
+    registry_founded.csv -- each registry outlet's launch, from its
+        `launched` events: the year a newsroom the catalogue never filmed was
+        founded. The build adds each as a paper publishing today, so the
+        founding of a paper the registry does not hold is left out: those are
+        read from the press about papers the catalogue has already.
     datadesk_merged_events.csv -- each merger: `merged` events and `status`
         events that say merged.
     broadcast_stations.csv -- the broadcast stations whose news we collect,
@@ -188,14 +191,14 @@ def export(out):
     outlets = {o.outlet_id: o for o in Outlet.objects.all()}
     founded = {}
     for e in _unretracted_events(event=OutletEvent.LAUNCHED):
-        if e.effective_date is None:
-            continue
         o = outlets.get(e.outlet_id)
+        if o is None or e.effective_date is None:
+            continue
         # the latest word on an outlet's launch stands
-        founded[e.outlet_id or e.outlet_name] = (
-            e.outlet_name if o is None else o.name,
-            "" if o is None else o.city,
-            "" if o is None else o.county,
+        founded[e.outlet_id] = (
+            o.name,
+            o.city,
+            o.county,
             e.effective_date.year,
             e.note or e.evidence_url,
         )

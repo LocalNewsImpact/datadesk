@@ -11,6 +11,7 @@ urlpatterns = [
     path("visuals/", views.index, name="index"),
     path("outlets/", outlet_views.outlet_index, name="outlets"),
     path("outlets/events/", outlet_views.event_list, name="outlet_events"),
+    path("outlets/new/", outlet_views.outlet_new, name="outlet_new"),
     path("outlets/events/new/", outlet_views.event_new, name="outlet_event_new"),
     path("outlets/stories/", outlet_views.story_list, name="outlet_stories"),
     # Events read from the press, waiting for a person.
