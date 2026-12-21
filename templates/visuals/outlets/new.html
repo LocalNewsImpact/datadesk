@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Add an outlet — Outlets — Datadesk{% endblock %}
+
+{% block content %}
+<section class="card">
+  <p class="breadcrumb"><a href="{% url 'visuals:outlets' %}">← Outlets</a></p>
+  <h1>Add an outlet</h1>
+  <p class="notice">For a Missouri outlet the registry does not hold and we do not
+  crawl. An outlet we crawl is added as a source and joins the registry from there.</p>
+  {% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
+  <form method="post" class="event-form">
+    {% csrf_token %}
+    <label class="stacked">Name
+      <input type="text" name="name" required maxlength="300" value="{{ values.name|default:'' }}"></label>
+    <div class="action-bar">
+      <label>Publishes in
+        <select name="type" required>
+          <option value="">—</option>
+          {% for key, label in types %}
+          <option value="{{ key }}" {% if values.type == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Status
+        <select name="status" required>
+          {% for key, label in statuses %}
+          <option value="{{ key }}" {% if values.status == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="action-bar">
+      <label>Town <input type="text" name="city" required maxlength="120" value="{{ values.city|default:'' }}"></label>
+      <label>County
+        <input type="text" name="county" list="counties" required value="{{ values.county|default:'' }}"></label>
+      <datalist id="counties">{% for c in counties %}<option value="{{ c }}">{% endfor %}</datalist>
+    </div>
+    <label class="stacked">Address
+      <input type="text" name="address" value="{{ values.address|default:'' }}"
+             placeholder="509 Main St, Van Buren, MO 63965"></label>
+    <p class="hint">With no address, or one that is not found, the outlet is drawn at its town.</p>
+    <div class="action-bar">
+      <label>Website <input type="text" name="host" maxlength="300" value="{{ values.host|default:'' }}"
+             placeholder="currentriverobserver.com"></label>
+      <label>Owner <input type="text" name="owner" maxlength="300" value="{{ values.owner|default:'' }}"></label>
+    </div>
+    <div class="action-bar">
+      <label>Launched <input type="date" name="launched" value="{{ values.launched|default:'' }}"></label>
+      <label>Date is
+        <select name="date_precision">
+          {% for key, label in precisions %}
+          <option value="{{ key }}" {% if values.date_precision == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <p class="hint">Recorded as the outlet's first event. Leave it empty if nobody knows.</p>
+    <label class="stacked">Source
+      <input type="url" name="evidence_url" value="{{ values.evidence_url|default:'' }}"
+             placeholder="https://mopress.com/stories/…"></label>
+    <label class="stacked">Note
+      <textarea name="note" rows="3">{{ values.note|default:'' }}</textarea></label>
+    <label class="checkbox"><input type="checkbox" name="different" value="1"
+           {% if values.different %}checked{% endif %}>
+      This is a different outlet from one already here with the same name or website.</label>
+    <div class="action-bar">
+      <button type="submit" class="primary">Add the outlet</button>
+      <a class="button" href="{% url 'visuals:outlets' %}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

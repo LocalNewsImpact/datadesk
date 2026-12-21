@@ -129,6 +129,33 @@ def outlet_detail(request, outlet_id):
 
 
 @requires(READ)
+def outlet_new(request):
+    """Add an outlet no source and no directory brought in."""
+    from datasets.geo import counties_in_state
+    from visuals import outlet_add
+
+    if not _may_record(request.user):
+        raise PermissionDenied("Adding an outlet needs write access")
+    context = {
+        "types": outlet_add.TYPES,
+        "statuses": outlet_add.STATUSES,
+        "precisions": OutletEvent.PRECISIONS,
+        "counties": [name for _, name in counties_in_state("MO")],
+        "values": {"status": "active"},
+        "errors": [],
+    }
+    if request.method == "POST":
+        try:
+            outlet = outlet_add.add(request.user, request.POST)
+        except EventError as e:
+            context["errors"] = e.errors
+            context["values"] = request.POST
+            return render(request, "visuals/outlets/new.html", context, status=400)
+        return redirect(reverse("visuals:outlet_detail", args=[outlet.outlet_id]))
+    return render(request, "visuals/outlets/new.html", context)
+
+
+@requires(READ)
 def event_new(request):
     """An event for an outlet the registry does not hold -- a paper that
     closed before the registry was built, or one launched since."""

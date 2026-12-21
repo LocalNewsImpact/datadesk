@@ -46,6 +46,16 @@ An event is written once. A wrong one is withdrawn by a `retraction` that
 names it, and both stay: the record of what we believed and when is part of
 the history. The model refuses an update or a delete.
 
+### Adding an outlet
+
+An outlet we do not crawl that is on no directory is added at
+`/visuals/outlets/new/` ("Add an outlet"): name, what it publishes in, status,
+town, county, and a source or a note. It gets a UUID, a point (its address, or
+its town), an audit entry, and a `launched` event where the date is known. A
+name already in that town, or a website already in the registry, is refused
+until the reviewer says it is a different outlet. One we crawl is added as a
+source and arrives with the import.
+
 ## The current state
 
 The registry import still sets every outlet from the crawler's file. An event

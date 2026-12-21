@@ -204,6 +204,10 @@ def test_the_build_reads_files_written_from_the_tables(reviewer, tmp_path):
         ),
         ("o-x", "Some Weekly", "status", {"new_status": "print"}),
         ("o-y", "Undated Launch", "launched", {"effective_date": None}),
+        # Read from the press: the catalogue has this paper since 1876. Sent to
+        # the build with no town or county it was a second one, publishing
+        # today, and the build stopped (2026-12-21).
+        ("", "Savannah Reporter", "launched", {}),
     ):
         OutletEvent.objects.create(
             outlet_id=oid,
