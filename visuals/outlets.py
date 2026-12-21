@@ -194,6 +194,28 @@ def registry_rows():
     return list(columns), rows
 
 
+def built_rows():
+    """(columns, rows): each outlet's row as it was last imported, with no
+    event over it, and an outlet added here as it was added.
+
+    What the crawler's builder reads for ids. It matches an outlet by the name
+    and town it computes itself, so a name a reviewer corrected here would not
+    find its row; and a status an event set, carried into a build, would
+    outlive the event's retraction. An outlet added here, which no build holds,
+    is in it, so a directory that lists it later is matched to it rather than
+    given a second id.
+    """
+    from visuals.models import Outlet
+
+    columns, rows = dict.fromkeys(["outlet_id", "source_id", "outlet", "city"]), []
+    for o in Outlet.objects.order_by("state", "county", "name", "outlet_id"):
+        row = {**(o.row or {}), "outlet_id": o.outlet_id}
+        row.setdefault("source_id", o.source_id)
+        columns.update(dict.fromkeys(row))
+        rows.append(row)
+    return list(columns), rows
+
+
 # --- the registry on a date ----------------------------------------------------
 #
 # The registry says what each outlet is now. A map dated March 2026 has to

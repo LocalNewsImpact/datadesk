@@ -62,10 +62,14 @@ station already recorded by its facility id.
 ```
 
 writes `reviewer_corrections.csv`, `registry_founded.csv`,
-`datadesk_merged_events.csv`, `broadcast_stations.csv` and
-`outlet_registry.csv` from these tables. The last is the outlet registry as it
-stands in datadesk, recorded events and corrections included; the crawler's
-history build and its ownership news search both read it. The crawler's
+`datadesk_merged_events.csv`, `broadcast_stations.csv`, `outlet_registry.csv`
+and `outlet_registry_as_built.csv` from these tables. `outlet_registry.csv` is
+the outlet registry as it stands in datadesk, recorded events and corrections
+included; the crawler's history build and its ownership news search both read
+it. `outlet_registry_as_built.csv` is each outlet as it was last imported, or as
+it was added here, with no event over it: the crawler's registry builder reads
+it for ids, so an outlet keeps its id across rebuilds and one added here is
+not given a second. The crawler's
 `build.py` runs the export before every build; the files are output, never
 edited. A correction reaches the visuals with a rebuild, `--publish` and a
 re-pin -- no pull request.

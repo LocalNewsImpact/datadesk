@@ -13,7 +13,7 @@ from audit.models import AuditLogEntry
 from visuals.broadcast import FIELDS as BROADCAST_FIELDS
 from visuals.broadcast import rows_for_export
 from visuals.models import HistoryCorrection, Outlet, OutletEvent
-from visuals.outlets import registry_rows
+from visuals.outlets import built_rows, registry_rows
 
 H = HistoryCorrection
 
@@ -176,6 +176,9 @@ def export(out):
         their first air dates and call letters.
     outlet_registry.csv -- every outlet as it stands here, recorded events
         and corrections included.
+    outlet_registry_as_built.csv -- every outlet as it was last imported, or
+        as it was added here, with no event over it: what the crawler's
+        registry builder reads for ids (visuals.outlets.built_rows).
     """
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -253,4 +256,11 @@ def export(out):
         w.writeheader()
         w.writerows(registry)
         written["outlet_registry.csv"] = len(registry)
+
+    columns, built = built_rows()
+    with open(out / "outlet_registry_as_built.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, columns, restval="", lineterminator="\n")
+        w.writeheader()
+        w.writerows(built)
+        written["outlet_registry_as_built.csv"] = len(built)
     return written

@@ -293,3 +293,45 @@ class TestTheExport:
         self._exported(tmp_path)
         import_registry(tmp_path / "out" / "outlet_registry.csv")
         assert table() == was
+
+
+class TestTheBuildersIds:
+    """The crawler's registry builder reads `outlet_registry_as_built.csv` for
+    ids: each outlet as it was imported, with no event over it."""
+
+    def _built(self, tmp_path):
+        from visuals.history_corrections import export
+
+        export(tmp_path / "out")
+        with open(
+            tmp_path / "out" / "outlet_registry_as_built.csv", encoding="utf-8"
+        ) as fh:
+            return {r["outlet_id"]: r for r in csv.DictReader(fh)}
+
+    def test_it_is_the_row_imported_not_the_row_corrected(
+        self, editor, registry, census, tmp_path
+    ):
+        record(editor, _correct(new_name="The Observer", to_owner="T. Pettit"))
+        row = self._built(tmp_path)[_observer().outlet_id]
+        assert row["outlet"] == "Current River Observer"
+        assert row["owner"] == "Taylor Pettit"
+        assert row["source_id"] == ""
+
+    def test_an_outlet_added_here_is_in_it(self, editor, registry, census, tmp_path):
+        from visuals.outlet_add import add
+
+        o = add(
+            editor,
+            {
+                "name": "Carter County Courier",
+                "type": "print native",
+                "status": "print",
+                "city": "Van Buren",
+                "county": "Carter",
+                "note": "a reader sent an issue",
+            },
+        )
+        rows = self._built(tmp_path)
+        assert rows[o.outlet_id]["outlet"] == "Carter County Courier"
+        assert rows[o.outlet_id]["city"] == "Van Buren"
+        assert set(rows) == set(Outlet.objects.values_list("outlet_id", flat=True))
