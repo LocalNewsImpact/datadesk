@@ -149,6 +149,51 @@ def import_registry(where=DEFAULT_URL):
     }
 
 
+#: The registry file's column for each of the table's own.
+_COLUMNS = {
+    "outlet_id": "outlet_id",
+    "source_id": "source_id",
+    "outlet": "name",
+    "state": "state",
+    "city": "city",
+    "county": "county",
+    "county_fips": "county_fips",
+    "address": "address",
+    "lat": "lat",
+    "lon": "lon",
+    "location_basis": "location_basis",
+    "host": "host",
+    "owner": "owner",
+    "status": "status",
+    "status_basis": "status_basis",
+    "merged_into": "merged_into",
+    "aka": "aka",
+    "march_articles": "march_articles",
+    "map_category": "category",
+}
+
+
+def registry_rows():
+    """(columns, rows): the registry as it stands here, in the file's columns.
+
+    Each row is the one last imported with the table's values over it, so a
+    recorded sale, status or correction is in it. The published file is what
+    the builder computed, and has none of them.
+    """
+    from visuals.models import Outlet
+
+    columns, rows = dict.fromkeys([*_COLUMNS, "map"]), []
+    for o in Outlet.objects.order_by("state", "county", "name", "outlet_id"):
+        row = dict(o.row or {})
+        for column, field in _COLUMNS.items():
+            value = getattr(o, field)
+            row[column] = "" if value is None else value
+        row["map"] = "yes" if o.on_map else "no"
+        columns.update(dict.fromkeys(row))
+        rows.append(row)
+    return list(columns), rows
+
+
 # --- the registry on a date ----------------------------------------------------
 #
 # The registry says what each outlet is now. A map dated March 2026 has to

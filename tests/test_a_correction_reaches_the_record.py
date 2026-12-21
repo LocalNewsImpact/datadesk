@@ -251,3 +251,45 @@ class TestThePage:
         page = self._get(editor, "s-banner")
         assert 'name="new_address"' not in page
         assert "/sources/s-banner/" in page
+
+
+class TestTheExport:
+    """What the crawler's scripts read is the record here, not the file the
+    builder published, which has no correction or event in it."""
+
+    def _exported(self, tmp_path):
+        from visuals.history_corrections import export
+
+        export(tmp_path / "out")
+        with open(tmp_path / "out" / "outlet_registry.csv", encoding="utf-8") as fh:
+            return {r["outlet_id"]: r for r in csv.DictReader(fh)}
+
+    def test_it_carries_what_was_corrected(self, editor, registry, census, tmp_path):
+        before = self._exported(tmp_path)[_observer().outlet_id]
+        record(editor, _correct(new_name="The Observer", to_owner="T. Pettit"))
+        o = _observer()
+        row = self._exported(tmp_path)[o.outlet_id]
+        assert before["outlet"] != row["outlet"] == "The Observer"
+        assert row["owner"] == "T. Pettit"
+        assert row["map"] == ("yes" if o.on_map else "no")
+        assert row["map_category"] == o.category
+
+    def test_it_keeps_the_columns_the_table_has_no_field_for(self, registry, tmp_path):
+        o = Outlet.objects.first()
+        o.row = {**o.row, "type": "print native", "lists": "mpa"}
+        o.save()
+        row = self._exported(tmp_path)[o.outlet_id]
+        assert (row["type"], row["lists"]) == ("print native", "mpa")
+
+    def test_it_can_be_imported_again_unchanged(self, registry, tmp_path):
+        def table():
+            return list(
+                Outlet.objects.order_by("outlet_id").values_list(
+                    "outlet_id", "name", "address", "lat", "status", "on_map"
+                )
+            )
+
+        was = table()
+        self._exported(tmp_path)
+        import_registry(tmp_path / "out" / "outlet_registry.csv")
+        assert table() == was

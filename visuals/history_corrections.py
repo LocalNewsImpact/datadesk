@@ -13,6 +13,7 @@ from audit.models import AuditLogEntry
 from visuals.broadcast import FIELDS as BROADCAST_FIELDS
 from visuals.broadcast import rows_for_export
 from visuals.models import HistoryCorrection, Outlet, OutletEvent
+from visuals.outlets import registry_rows
 
 H = HistoryCorrection
 
@@ -170,6 +171,8 @@ def export(out):
         events that say merged.
     broadcast_stations.csv -- the broadcast stations whose news we collect,
         their first air dates and call letters.
+    outlet_registry.csv -- every outlet as it stands here, recorded events
+        and corrections included.
     """
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -240,4 +243,11 @@ def export(out):
         w.writeheader()
         w.writerows(stations)
         written["broadcast_stations.csv"] = len(stations)
+
+    columns, registry = registry_rows()
+    with open(out / "outlet_registry.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, columns, restval="", lineterminator="\n")
+        w.writeheader()
+        w.writerows(registry)
+        written["outlet_registry.csv"] = len(registry)
     return written
