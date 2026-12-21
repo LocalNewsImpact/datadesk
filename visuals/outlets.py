@@ -65,8 +65,14 @@ def read_registry(where=DEFAULT_URL):
 def import_registry(where=DEFAULT_URL):
     """Replace the table with the registry. Returns counts.
 
-    Whole-file, not incremental: the file IS the registry, so an outlet it no
-    longer holds is removed, and every row is written as the file has it.
+    For an outlet we crawl the file is what `sources` says, so its row is
+    written as the file has it, and one the file no longer holds is removed.
+
+    An outlet we do not crawl has no other table: this one is its record, and
+    a reviewer corrects it here (an outlet event). The file adds one the table
+    does not hold, and after that neither rewrites nor removes it. Until
+    2026-12 it did both, and the corrections had to live in a file on one
+    laptop to survive.
     """
     from visuals.models import Outlet
 
@@ -74,7 +80,7 @@ def import_registry(where=DEFAULT_URL):
     if not rows or "outlet_id" not in rows[0]:
         raise ValueError(f"{where} is not an outlet registry")
     seen = set()
-    created = updated = 0
+    created = updated = kept = 0
     with transaction.atomic():
         # Three queries for the table -- which ids exist, one insert, one
         # update -- rather than an update_or_create per outlet. Fine at
@@ -87,6 +93,10 @@ def import_registry(where=DEFAULT_URL):
             if not oid or oid in seen:
                 raise ValueError(f"missing or repeated outlet_id: {oid!r}")
             seen.add(oid)
+            outlet = existing.get(oid)
+            if outlet and not outlet.source_id and not r.get("source_id"):
+                kept += 1
+                continue
             fields = {
                 "source_id": r.get("source_id", ""),
                 "name": r.get("outlet", ""),
@@ -110,7 +120,6 @@ def import_registry(where=DEFAULT_URL):
                 "row": r,
                 "imported_at": stamp,
             }
-            outlet = existing.get(oid)
             if outlet is None:
                 fresh.append(Outlet(outlet_id=oid, **fields))
             else:
@@ -121,7 +130,9 @@ def import_registry(where=DEFAULT_URL):
         if changed:
             Outlet.objects.bulk_update(changed, list(fields), batch_size=500)
         created, updated = len(fresh), len(changed)
-        removed, _ = Outlet.objects.exclude(outlet_id__in=seen).delete()
+        gone = Outlet.objects.exclude(outlet_id__in=seen)
+        kept += gone.filter(source_id="").count()
+        removed, _ = gone.exclude(source_id="").delete()
         # The file says what the crawler knew when it was built; an event
         # recorded here since says what happened after. Laid on top, or
         # every import would undo the sales entered between rebuilds.
@@ -133,6 +144,7 @@ def import_registry(where=DEFAULT_URL):
         "created": created,
         "updated": updated,
         "removed": removed,
+        "kept": kept,
         "events_applied": current,
     }
 

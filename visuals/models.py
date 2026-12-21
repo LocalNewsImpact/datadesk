@@ -391,6 +391,15 @@ class Outlet(models.Model):
     def __str__(self):
         return f"{self.name} ({self.city})"
 
+    @property
+    def crawled(self):
+        """Whether this is an outlet we crawl, whose record is `sources`.
+
+        Not `bool(source_id)`: a nameplate that shares another's website
+        carries that source's id and has no row of its own there.
+        """
+        return bool(self.source_id) and self.source_id == self.outlet_id
+
 
 class OutletEvent(models.Model):
     """One thing that happened to an outlet: a sale, a merger, a closure.
@@ -465,6 +474,17 @@ class OutletEvent(models.Model):
     new_name = models.CharField(max_length=300, blank=True, default="")
     #: The status a `status` event gives the outlet.
     new_status = models.CharField(max_length=40, blank=True, default="")
+    #: What a `correction` says the outlet's record should read, for an outlet
+    #: we do not crawl (one we do is corrected in `sources`). Blank leaves a
+    #: field alone; `none` clears an address or a website that is wrong with
+    #: nothing to replace it.
+    new_address = models.TextField(blank=True, default="")
+    new_host = models.CharField(max_length=300, blank=True, default="")
+    new_city = models.CharField(max_length=120, blank=True, default="")
+    new_county = models.CharField(max_length=120, blank=True, default="")
+    #: Where the corrected address is. Blank draws the outlet at its town.
+    new_lat = models.FloatField(null=True, blank=True)
+    new_lon = models.FloatField(null=True, blank=True)
     evidence_url = models.URLField(max_length=500, blank=True, default="")
     note = models.TextField(blank=True, default="")
     #: Whether this also describes the outlet as it is now, and so is laid

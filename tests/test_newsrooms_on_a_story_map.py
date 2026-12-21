@@ -119,6 +119,7 @@ class TestTheImport:
             "created": 5,
             "updated": 0,
             "removed": 0,
+            "kept": 0,
             "events_applied": 0,
         }
         m = Outlet.objects.get(outlet_id="a1")
@@ -132,16 +133,19 @@ class TestTheImport:
         assert Outlet.objects.get(outlet_id="a3").lat is None
 
     def test_the_file_is_the_registry(self, tmp_path):
-        """An outlet the file no longer holds is removed; the rest updated."""
+        """For outlets we crawl: one the file no longer holds is removed, the
+        rest updated."""
         from visuals.outlets import import_registry
 
-        import_registry(_registry(tmp_path, ROWS))
-        counts = import_registry(_registry(tmp_path, ROWS[:2]))
+        rows = [{**r, "source_id": r["outlet_id"]} for r in ROWS]
+        import_registry(_registry(tmp_path, rows))
+        counts = import_registry(_registry(tmp_path, rows[:2]))
         assert counts == {
             "rows": 2,
             "created": 0,
             "updated": 2,
             "removed": 3,
+            "kept": 0,
             "events_applied": 0,
         }
         assert set(Outlet.objects.values_list("outlet_id", flat=True)) == {"a1", "a2"}

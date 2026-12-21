@@ -5,7 +5,9 @@ The outlet registry (`outlet_registry`, imported from the crawler's
 builder computes it from `sources` and the directory lists and publishes each
 rebuild to `gs://mizzou-news-maps-data/registry/mo_outlet_registry.csv`;
 `manage.py import_outlet_registry` reads it from there. No rebuild goes
-through a pull request. It keeps no
+through a pull request. An outlet we do not crawl is recorded in
+`outlet_registry` itself: the import adds one the table does not hold, and
+neither rewrites nor removes it after that. The registry keeps no
 history: an owner is overwritten when a paper is sold, a status when it
 closes. `outlet_event` is the history -- one row per thing that happened to an
 outlet, never overwritten -- so that ownership, mergers, closures and launches
@@ -23,6 +25,7 @@ can be drawn over time.
 | `merged_into` | What absorbed a merged outlet: an outlet id or the site it now appears at. |
 | `new_name` | A renamed outlet's new name. |
 | `new_status` | What a `status` event says the outlet is: `active`, `replica`, `print`, `social`, `duplicate`, `merged`, `closed`, `legal`, `business`, `shopper`, `magazine`. |
+| `new_address`, `new_lat`, `new_lon`, `new_host`, `new_city`, `new_county` | What a `correction` says the record should read. Blank leaves a field alone; `none` clears an address or a website. |
 | `evidence_url`, `note` | Where it came from. |
 | `sets_current` | Whether the event also describes the outlet as it is now. See below. |
 | `retracts` | The event this one withdraws. |
@@ -57,7 +60,21 @@ without waiting for a registry rebuild:
 | `closed` | `status` closed, off the map |
 | `relaunched` | `status` active |
 | `renamed` | `name` |
+| `correction` | `name`, `address` and its point, `host`, `city`, `county` and its FIPS -- each only where the event names it |
 | `status` | `status`, its basis (the note), `merged_into` for a merged or duplicate outlet, and where it is drawn: `active` by what we collect, `replica` / `print` / `social` in their own colour, the rest off the map |
+
+### A record is corrected where it is kept
+
+Name, address, website, town and county have one place each:
+
+| Outlet | Corrected |
+|---|---|
+| One we crawl (`outlet_id` is its `sources.id`) | On its source page. A correction event naming them is refused. |
+| One we do not | A `correction` event on the outlet's page, with "how the outlet stands now" ticked. |
+
+A corrected address is placed by the Census geocoder, or at the latitude and
+longitude typed with it. An address the geocoder does not know, or a P.O. box,
+is drawn at the town's Census point, and `location_basis` says which.
 
 ### A reviewed status is an event
 

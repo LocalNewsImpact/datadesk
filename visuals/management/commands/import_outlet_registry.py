@@ -2,8 +2,8 @@
 
     python manage.py import_outlet_registry [path-or-url]
 
-Defaults to the crawler repo's published src/lookups/mo_outlet_registry.csv on
-GitHub main. Run after each rebuild of the registry is merged there.
+Defaults to the copy the crawler's builder publishes to the bucket. Run after
+each rebuild.
 """
 
 from django.core.management.base import BaseCommand
@@ -21,7 +21,6 @@ class Command(BaseCommand):
         counts = import_registry(options["where"])
         self.stdout.write(
             "outlet registry: {rows} rows, {created} created, {updated} updated, "
-            "{removed} removed, {events_applied} changed by recorded events".format(
-                **counts
-            )
+            "{removed} removed, {kept} not crawled and kept as recorded here, "
+            "{events_applied} changed by recorded events".format(**counts)
         )

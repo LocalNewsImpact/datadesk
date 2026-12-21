@@ -24,10 +24,19 @@ ROOT = Path(__file__).resolve().parent.parent
 
 pytestmark = pytest.mark.django_db
 
-COLUMNS = ["outlet_id", "outlet", "state", "city", "county", "county_fips", "map"]
+COLUMNS = [
+    "outlet_id",
+    "source_id",
+    "outlet",
+    "state",
+    "city",
+    "county",
+    "county_fips",
+    "map",
+]
 
 
-def _registry(tmp_path, n, prefix="o"):
+def _registry(tmp_path, n, prefix="o", crawled=True):
     path = tmp_path / "registry.csv"
     with path.open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=COLUMNS)
@@ -36,6 +45,7 @@ def _registry(tmp_path, n, prefix="o"):
             w.writerow(
                 {
                     "outlet_id": f"{prefix}-{i}",
+                    "source_id": f"{prefix}-{i}" if crawled else "",
                     "outlet": f"Paper {i}",
                     "state": "MO",
                     "city": "Weston",
@@ -76,6 +86,7 @@ class TestTheRegistryIsWrittenInBulk:
             "created": 0,
             "updated": 12,
             "removed": 0,
+            "kept": 0,
             "events_applied": 0,
         }
         writes = _writes(ctx, table)
@@ -93,7 +104,7 @@ class TestTheRegistryIsWrittenInBulk:
     def test_a_repeated_id_is_still_refused(self, tmp_path):
         path = _registry(tmp_path, 2)
         with open(path, "a") as fh:
-            fh.write("o-1,Again,MO,Weston,Platte,29165,yes\n")
+            fh.write("o-1,o-1,Again,MO,Weston,Platte,29165,yes\n")
         with pytest.raises(ValueError, match="repeated outlet_id"):
             import_registry(path)
         assert Outlet.objects.count() == 0
@@ -103,7 +114,7 @@ class TestOneOutletsEventsAreRead:
     def test_apply_current_for_one_outlet_reads_its_events_only(self, editor, tmp_path):
         from visuals.outlet_events import apply_current, record
 
-        import_registry(_registry(tmp_path, 3))
+        import_registry(_registry(tmp_path, 3, crawled=False))
         for i in range(3):
             record(
                 editor,
@@ -125,7 +136,7 @@ class TestOneOutletsEventsAreRead:
     def test_apply_current_for_everyone_is_unchanged(self, editor, tmp_path):
         from visuals.outlet_events import apply_current, record
 
-        import_registry(_registry(tmp_path, 2))
+        import_registry(_registry(tmp_path, 2, crawled=False))
         record(
             editor,
             {**SALE, "outlet_id": "o-0", "outlet_name": "Paper 0", "sets_current": "1"},
