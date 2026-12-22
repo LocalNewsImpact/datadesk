@@ -5,48 +5,63 @@ registry table each time it is refreshed, so it says what the registry says
 now: an outlet added, closed or corrected on the Outlets pages is in the next
 snapshot (docs/OUTLET_COUNTY_TABLE.md).
 
-A local newsroom is an outlet the outlet map draws (`on_map`): an active local
-publisher, whatever it publishes in -- collected, not collected, print,
-replica or social. Collected in March 2026 is one with articles in the corpus
-that month (`category == "collected"`), the map's own rule: a reviewer's
-print, replica or social stands over articles found on its site.
+It counts the registry on a month, March 2026 unless the visual's `as_of`
+says otherwise -- the dated outlet map's rule (visuals.outlets.outlets_on), and
+the report's: a newsroom that published that month and closed since is
+counted, one launched since is not. A local newsroom is an outlet that map
+draws: an active local publisher, whatever it publishes in. Collected is one
+with articles in the corpus that month; a reviewer's print, replica or social
+stands over articles found on its site.
 """
 
 from datasets.geo import counties_in_state
-from visuals.models import REGISTRY, Outlet, Visual
+from visuals.models import REGISTRY, Visual
+from visuals.outlets import as_of_period, outlets_on
 
-#: The table's columns, in order.
+#: The month counted when the visual names none: the report's.
+MONTH = "2026-03"
 COUNTY = "County"
 NEWSROOMS = "Local newsrooms"
-COLLECTED = "Collected in March 2026"
-NOT_COLLECTED = "Not collected in March 2026"
 NAMES = "Newsrooms"
 NAMES_COLLECTED = "Collected"
+#: The row for newsrooms located in another state that serve this one -- a
+#: Kansas station covering Kansas City. Counted, as the report counts them,
+#: and in no county of the state.
+OTHER_STATE = "Other state"
 
 
-def rows(state="MO"):
-    """One row per county of `state`, in name order, a county with no
-    newsroom included: a news desert is a row with a 0, not a missing row.
+def columns(when):
+    """(collected, not collected) column names for a month's label."""
+    return f"Collected in {when}", f"Not collected in {when}"
 
-    An outlet in another state -- a Kansas station that covers Kansas City --
-    is in no row: the table is the state's counties."""
+
+def rows(as_of=None, state="MO"):
+    """One row per county of `state`, in name order, then "Other state" if any
+    newsroom is located outside it. A county with no newsroom is a row with a
+    0: a news desert is a row, not a missing one."""
+    first, last, when = as_of_period(as_of or MONTH)
+    collected_col, not_collected_col = columns(when)
+    counties = counties_in_state(state)
+    ours = {fips for fips, _ in counties}
     by_county = {}
-    for o in Outlet.objects.filter(on_map=True).order_by("name"):
-        by_county.setdefault(o.county_fips, []).append(o)
-    out = []
-    for fips, name in counties_in_state(state):
-        here = by_county.get(fips, [])
-        collected = [o for o in here if o.category == "collected"]
-        out.append(
-            {
-                COUNTY: name,
-                NEWSROOMS: len(here),
-                COLLECTED: len(collected),
-                NOT_COLLECTED: len(here) - len(collected),
-                NAMES: [o.name for o in here] or None,
-                NAMES_COLLECTED: [o.name for o in collected] or None,
-            }
-        )
+    for o, category, _ in sorted(outlets_on(first, last), key=lambda d: d[0].name):
+        key = o.county_fips if o.county_fips in ours else OTHER_STATE
+        by_county.setdefault(key, []).append((o, category))
+
+    def row(name, here):
+        collected = [o.name for o, category in here if category == "collected"]
+        return {
+            COUNTY: name,
+            NEWSROOMS: len(here),
+            collected_col: len(collected),
+            not_collected_col: len(here) - len(collected),
+            NAMES: [o.name for o, _ in here] or None,
+            NAMES_COLLECTED: collected or None,
+        }
+
+    out = [row(name, by_county.get(fips, [])) for fips, name in counties]
+    if by_county.get(OTHER_STATE):
+        out.append(row(OTHER_STATE, by_county[OTHER_STATE]))
     return out
 
 
