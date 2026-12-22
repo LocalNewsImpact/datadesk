@@ -165,6 +165,20 @@ SWIPE_MAP_KIND = "swipemap"
 FIGURE_KINDS = (CIVIC_AREA_KIND, COVERAGE_MAP_KIND)
 
 
+def refreshable(visual):
+    """Whether re-reading the source can give a visual new data.
+
+    An upload cannot: its data is the file, and a new answer is a new file.
+    A civic interest area, a coverage map and a swipe are composed from other
+    visuals' data whatever their own source, so they can."""
+    kind = (visual.config or {}).get("kind")
+    return visual.source_kind != INLINE or kind in (
+        SWIPE_MAP_KIND,
+        CIVIC_AREA_KIND,
+        COVERAGE_MAP_KIND,
+    )
+
+
 def _snapshot_of(slug, what):
     """The visual called `slug` and the data its readers see: its pinned
     snapshot, else its latest."""

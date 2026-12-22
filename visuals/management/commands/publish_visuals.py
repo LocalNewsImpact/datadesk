@@ -23,7 +23,7 @@ from django.core.management.base import BaseCommand, CommandError
 from accounts.access import is_application_admin
 from accounts.decorators import APP
 from visuals.models import Visual
-from visuals.services import DataSourceError, publish, refresh_snapshot
+from visuals.services import DataSourceError, publish, refresh_snapshot, refreshable
 
 
 class Command(BaseCommand):
@@ -75,6 +75,14 @@ class Command(BaseCommand):
             pinned_data = (
                 visual.pinned_snapshot.data if visual.pinned_snapshot else None
             )
+            if not refreshable(visual):
+                # Not a failure: there is nothing to re-read. Counted as
+                # one, ten uploads kept every run red (2026-12-21).
+                self.stdout.write(
+                    f"{visual.slug}: uploaded data, refreshed by uploading a "
+                    f"new file (pinned v{pinned})"
+                )
+                continue
             if options["dry_run"]:
                 would = (
                     "refresh and repin if the data changed"
