@@ -1105,7 +1105,29 @@
     const thead = document.createElement("thead");
     const headRow = document.createElement("tr");
     thead.appendChild(headRow);
-    table.append(thead, tbody);
+    // FIXED WIDTHS ACROSS PAGES. Laid out automatically, a column was as
+    // wide as the longest value on the page in view, so turning a page of
+    // the Newsrooms by county table moved every column as the county names
+    // got longer or shorter. With more than one page, each column's share
+    // of the width is fixed from its header and its longest value in every
+    // row, not the page's; the table is never narrower than those widths,
+    // so a wide one still scrolls.
+    const colgroup = document.createElement("colgroup");
+    if (rows.length > PAGE && cols.length) {
+      const widest = cols.map((c) => Math.min(
+        prose.has(c) ? 60 : 40,
+        Math.max(String(c).length + 3, ...rows.map((r) => shownText(c, r?.[c]).length + 2)),
+      ));
+      const total = widest.reduce((a, b) => a + b, 0);
+      for (const w of widest) {
+        const col = document.createElement("col");
+        col.style.width = `${((w / total) * 100).toFixed(2)}%`;
+        colgroup.appendChild(col);
+      }
+      table.style.tableLayout = "fixed";
+      table.style.minWidth = `${total}ch`;
+    }
+    table.append(colgroup, thead, tbody);
     scroll.appendChild(table);
     // PAGES, NOT A CAP. The table drew its first 500 rows and stopped, and
     // nothing on the page said the rest could not be reached: a byline
