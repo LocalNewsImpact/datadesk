@@ -39,13 +39,14 @@ def admin():
 
 @pytest.fixture
 def published(admin):
-    """A published visual carrying inline data, pinned at v1."""
+    """A published visual read from a bucket, pinned at v1."""
     from visuals.services import record_snapshot
 
     visual = Visual.objects.create(
         slug="story-map",
         title="Story geography",
-        source_kind="inline",
+        source_kind="gcs",
+        bucket_path="gs://b/data.json",
         created_by=admin,
     )
     snapshot = record_snapshot(visual, admin, [{"a": 1}])
@@ -107,7 +108,11 @@ def test_repin_moves_it_and_says_so(published, admin):
 
 def test_drafts_are_left_alone(published, admin):
     draft = Visual.objects.create(
-        slug="draft", title="Draft", source_kind="inline", created_by=admin
+        slug="draft",
+        title="Draft",
+        source_kind="gcs",
+        bucket_path="gs://b/data.json",
+        created_by=admin,
     )
     with mock.patch("visuals.services.fetch_source_data", return_value=[{"a": 2}]):
         _run(actor=admin.email)
@@ -118,7 +123,8 @@ def test_a_slug_narrows_the_run(published, admin):
     other = Visual.objects.create(
         slug="other",
         title="Other",
-        source_kind="inline",
+        source_kind="gcs",
+        bucket_path="gs://b/data.json",
         created_by=admin,
         status=Visual.PUBLISHED,
     )
@@ -140,7 +146,8 @@ def test_one_unreachable_source_does_not_stop_the_rest(published, admin):
     broken = Visual.objects.create(
         slug="broken",
         title="Broken",
-        source_kind="inline",
+        source_kind="gcs",
+        bucket_path="gs://b/data.json",
         created_by=admin,
         status=Visual.PUBLISHED,
     )
@@ -159,6 +166,32 @@ def test_one_unreachable_source_does_not_stop_the_rest(published, admin):
 
     assert published.snapshots.count() == 2
     assert broken.snapshots.count() == 0
+
+
+def test_an_upload_is_skipped_not_failed(published, admin):
+    """An upload has no source to re-read. Counted as a failure, the ten in
+    production turned every run red, and a red run hid the failures that
+    were real."""
+    upload = Visual.objects.create(
+        slug="upload",
+        title="Upload",
+        source_kind="inline",
+        created_by=admin,
+        status=Visual.PUBLISHED,
+    )
+    with mock.patch("visuals.services.fetch_source_data", return_value=[{"a": 2}]):
+        output = _run(actor=admin.email)
+    assert "upload: uploaded data" in output
+    assert upload.snapshots.count() == 0
+    assert published.snapshots.count() == 2
+
+
+def test_a_civic_area_made_from_an_upload_is_refreshed(admin):
+    from visuals.services import refreshable
+
+    area = Visual(source_kind="inline", config={"kind": "civicarea"})
+    assert refreshable(area)
+    assert not refreshable(Visual(source_kind="inline", config={"kind": "table"}))
 
 
 # --- the console's dispatch -------------------------------------------------
@@ -341,7 +374,8 @@ def _visual(admin, spec):
     visual = Visual.objects.create(
         slug=f"v-{abs(hash(str(spec))) % 10000}",
         title="Spending by need",
-        source_kind="inline",
+        source_kind="gcs",
+        bucket_path="gs://b/data.json",
         created_by=admin,
         spec=spec,
         config={"kind": "bar", "theme": "datadesk"},
@@ -519,7 +553,8 @@ def test_a_visual_with_nothing_in_it_is_not_published(admin):
     visual = Visual.objects.create(
         slug="empty-one",
         title="Nothing yet",
-        source_kind="inline",
+        source_kind="gcs",
+        bucket_path="gs://b/data.json",
         created_by=admin,
         template="builder",
         config={"kind": "bar", "theme": "datadesk"},
@@ -556,7 +591,8 @@ def test_a_snapshot_with_rows_still_publishes(admin):
     visual = Visual.objects.create(
         slug="has-rows",
         title="Something",
-        source_kind="inline",
+        source_kind="gcs",
+        bucket_path="gs://b/data.json",
         created_by=admin,
         template="builder",
         config={"kind": "bar", "theme": "datadesk"},
