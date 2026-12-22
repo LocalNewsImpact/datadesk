@@ -635,6 +635,17 @@ class TestEveryRowCanBeReached:
         assert "const PAGE = asked > 0 ? asked : PAGE_DEFAULT;" in body
         assert "page_rows" in [o.id for o in BY_ID["table"].options]
 
+    def test_columns_keep_their_width_from_page_to_page(self):
+        """Newsrooms by county: turning a page must not move the columns as
+        the county names change length. Widths come from every row."""
+        source = CHART.read_text()
+        start = source.index("function oneTable(")
+        body = source[start : source.index("function creditLine(", start)]
+        assert "if (rows.length > PAGE && cols.length) {" in body
+        assert "...rows.map((r) => shownText(c, r?.[c]).length + 2)" in body
+        assert 'table.style.tableLayout = "fixed";' in body
+        assert "table.append(colgroup, thead, tbody);" in body
+
     def test_sorting_and_filtering_go_back_to_the_first_page(self):
         source = CHART.read_text()
         start = source.index("function oneTable(")
