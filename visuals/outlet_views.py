@@ -124,8 +124,16 @@ def outlet_detail(request, outlet_id):
             context["errors"] = e.errors
             context["values"] = request.POST
             return render(request, "visuals/outlets/detail.html", context, status=400)
+        _registry_changed(request.user)
         return redirect(reverse("visuals:outlet_detail", args=[outlet_id]))
     return render(request, "visuals/outlets/detail.html", context)
+
+
+def _registry_changed(actor):
+    """A published county table counts what the registry says now."""
+    from visuals.outlet_counties import refresh_published
+
+    refresh_published(actor)
 
 
 @requires(READ)
@@ -151,6 +159,7 @@ def outlet_new(request):
             context["errors"] = e.errors
             context["values"] = request.POST
             return render(request, "visuals/outlets/new.html", context, status=400)
+        _registry_changed(request.user)
         return redirect(reverse("visuals:outlet_detail", args=[outlet.outlet_id]))
     return render(request, "visuals/outlets/new.html", context)
 

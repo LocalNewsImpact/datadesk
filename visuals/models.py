@@ -27,6 +27,8 @@ INLINE = "inline"
 CORPUS = "corpus"
 #: The outlet stories list kept on the Outlets pages (visuals.outlet_stories).
 STORIES = "stories"
+#: The outlet registry, one row per county (visuals.outlet_counties).
+REGISTRY = "registry"
 
 
 def _validate_renderer(name):
@@ -91,6 +93,7 @@ class Visual(models.Model):
         (INLINE, "uploaded data"),
         (CORPUS, "the research corpus"),
         (STORIES, "the outlet stories list"),
+        (REGISTRY, "the outlet registry, by county"),
     ]
 
     # What a published URL is built from, and the only identifier that can
