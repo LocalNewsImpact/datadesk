@@ -5,21 +5,23 @@ registry table each time it is refreshed, so it says what the registry says
 now: an outlet added, closed or corrected on the Outlets pages is in the next
 snapshot (docs/OUTLET_COUNTY_TABLE.md).
 
-It counts the registry on a month, March 2026 unless the visual's `as_of`
-says otherwise -- the dated outlet map's rule (visuals.outlets.outlets_on), and
-the report's: a newsroom that published that month and closed since is
-counted, one launched since is not. A local newsroom is an outlet that map
+Its date of record is the visual's `as_of`, as on the outlet map: empty is
+the registry now; a month or a day (2026-03, 2026-03-01) is that month, by
+the dated map's rule (visuals.outlets.outlets_on) -- a newsroom that published
+that month and closed since is counted, one launched since is not. That is
+how the report counts March 2026. A local newsroom is an outlet the map
 draws: an active local publisher, whatever it publishes in. Collected is one
-with articles in the corpus that month; a reviewer's print, replica or social
-stands over articles found on its site.
+with articles in the corpus that month -- for the registry now, the March 2026
+count the registry carries; a reviewer's print, replica or social stands over
+articles found on its site.
 """
 
 from datasets.geo import counties_in_state
-from visuals.models import REGISTRY, Visual
+from visuals.models import REGISTRY, Outlet, Visual
 from visuals.outlets import as_of_period, outlets_on
 
-#: The month counted when the visual names none: the report's.
-MONTH = "2026-03"
+#: The month the registry's own collected count is for (`march_articles`).
+REGISTRY_MONTH = "March 2026"
 COUNTY = "County"
 NEWSROOMS = "Local newsrooms"
 NAMES = "Newsrooms"
@@ -37,14 +39,24 @@ def columns(when):
 
 def rows(as_of=None, state="MO"):
     """One row per county of `state`, in name order, then "Other state" if any
-    newsroom is located outside it. A county with no newsroom is a row with a
-    0: a news desert is a row, not a missing one."""
-    first, last, when = as_of_period(as_of or MONTH)
+    newsroom is located outside it, on the date of record `as_of` (empty: now).
+    A county with no newsroom is a row with a 0: a news desert is a row, not a
+    missing one. Raises ValueError for a date that is not one."""
+    period = as_of_period(as_of)
+    if period:
+        first, last, when = period
+        drawn = outlets_on(first, last)
+    else:
+        when = REGISTRY_MONTH
+        drawn = [
+            (o, o.category, o.march_articles)
+            for o in Outlet.objects.filter(on_map=True)
+        ]
     collected_col, not_collected_col = columns(when)
     counties = counties_in_state(state)
     ours = {fips for fips, _ in counties}
     by_county = {}
-    for o, category, _ in sorted(outlets_on(first, last), key=lambda d: d[0].name):
+    for o, category, _ in sorted(drawn, key=lambda d: d[0].name):
         key = o.county_fips if o.county_fips in ours else OTHER_STATE
         by_county.setdefault(key, []).append((o, category))
 

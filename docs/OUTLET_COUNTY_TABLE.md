@@ -5,18 +5,23 @@ A table visual whose source is the outlet registry (`source_kind`
 per Missouri county, read from `outlet_registry` each time the visual is
 refreshed (`visuals/outlet_counties.py`).
 
-It counts the registry on a month: March 2026, the report's, unless the
-visual's `as_of` names another. That is the dated outlet map's rule
-(docs/OUTLET_MAP.md): a newsroom that published that month and has closed
-since is counted; one launched since is not. On 2026-12-21 March gave 236
-newsrooms, 180 collected -- the report's figures.
+Its date of record is "As of" on the Look step, as on the outlet map:
+
+- **Empty: the registry now.** The newsrooms operating today, and collected
+  by the March 2026 count the registry carries.
+- **A month or a day** (2026-03, 2026-03-01): the newsrooms operating that
+  month, by the dated map's rule (docs/OUTLET_MAP.md) -- one that published
+  that month and has closed since is counted, one launched since is not --
+  and collected by that month's articles. A day stands for its month. On
+  2026-12-21, 2026-03 gave 236 newsrooms and 180 collected: the report's
+  figures.
 
 | Column | Holds |
 |---|---|
 | County | The county's name; St. Louis city is its own row |
 | Local newsrooms | Outlets a map dated to the month draws there: active local publishers, whatever they publish in -- collected, not collected, print, replica, social |
-| Collected in March 2026 | Of those, the ones with articles in the corpus that month. A reviewer's print, replica or social status stands over articles found on the site, as on the map |
-| Not collected in March 2026 | Local newsrooms minus collected |
+| Collected in *month* | Of those, the ones with articles in the corpus that month. A reviewer's print, replica or social status stands over articles found on the site, as on the map |
+| Not collected in *month* | Local newsrooms minus collected |
 | Newsrooms | Their names |
 | Collected | The names of those collected |
 

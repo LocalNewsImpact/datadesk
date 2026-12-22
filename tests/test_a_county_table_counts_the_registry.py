@@ -87,7 +87,7 @@ def _row(table, county):
 
 
 def test_every_county_is_a_row_then_other_state(registry):
-    table = rows()
+    table = rows("2026-03")
     assert len(table) == 116 and table[-1][COUNTY] == OTHER_STATE
     counties = [r[COUNTY] for r in table[:-1]]
     assert counties == sorted(counties)
@@ -96,7 +96,7 @@ def test_every_county_is_a_row_then_other_state(registry):
 
 
 def test_newsrooms_and_those_collected_are_counted(registry):
-    table = rows()
+    table = rows("2026-03-01")
     boone = _row(table, "Boone")
     assert (boone[NEWSROOMS], boone[COLLECTED], boone[NOT_COLLECTED]) == (2, 2, 0)
     assert boone[NAMES] == ["Boone County Journal", "Columbia Missourian"]
@@ -107,12 +107,36 @@ def test_newsrooms_and_those_collected_are_counted(registry):
 
 def test_march_counts_what_was_there_in_march(registry):
     """The report's count: closed since is in, launched since is out."""
-    table = rows()
+    table = rows("2026-03")
     assert _row(table, "Barry")[COLLECTED] == 1
     assert _row(table, "Stone")[NEWSROOMS] == 0
     assert _row(table, OTHER_STATE)[NAMES] == ["KMBZ"]
     assert sum(r[NEWSROOMS] for r in table) == 5
     assert sum(r[COLLECTED] for r in table) == 4
+
+
+def test_empty_is_the_registry_now(registry):
+    """Closed since March is out, launched since is in, and collected is the
+    March count the registry carries."""
+    table = rows()
+    assert _row(table, "Barry")[NEWSROOMS] == 0
+    assert _row(table, "Stone")[NEWSROOMS] == 1
+    assert _row(table, "Boone")[COLLECTED] == 2
+    assert sum(r[NEWSROOMS] for r in table) == 5
+
+
+def test_a_date_that_is_not_one_is_refused(registry):
+    with pytest.raises(ValueError):
+        rows("March 1, 2026")
+
+
+def test_the_look_step_offers_a_date_for_a_registry_table_only(editor):
+    from visuals.panels import _chart_options
+
+    registry = Visual(source_kind=REGISTRY, config={"kind": "table"})
+    upload = Visual(source_kind="inline", config={"kind": "table"})
+    assert "as_of" in [o.id for o in _chart_options(registry)]
+    assert "as_of" not in [o.id for o in _chart_options(upload)]
 
 
 def test_another_month_can_be_counted(registry):
