@@ -16,11 +16,20 @@ Its date of record is "As of" on the Look step, as on the outlet map:
   2026-12-21, 2026-03 gave 236 newsrooms and 180 collected: the report's
   figures.
 
+  Since 2026-12-22 the month is counted as the report counts it: 2026-03
+  gives the report's 236 newsrooms, outlet for outlet, and 182 collected (65
+  counties with one, two with none). A social-only newsroom is counted in its
+  county. Collected is having articles that month, whatever
+  a reviewer ruled the outlet publishes in. A launch dated only "by" a day
+  counts from that day; an outlet off the map now comes back for a month only
+  with articles that month or with every dated end on or after its first day;
+  a merger recorded on the paper merged into is not that paper's end.
+
 | Column | Holds |
 |---|---|
 | County | The county's name; St. Louis city is its own row |
-| Local newsrooms | Outlets a map dated to the month draws there: active local publishers, whatever they publish in -- collected, not collected, print, replica, social |
-| Collected in *month* | Of those, the ones with articles in the corpus that month. A reviewer's print, replica or social status stands over articles found on the site, as on the map |
+| Local newsrooms | Outlets a map dated to the month draws there: active local publishers, whatever they publish in -- print, replica, the web, social -- collected or not |
+| Collected in *month* | Of those, the ones with articles in the corpus that month, whatever a reviewer ruled they publish in |
 | Not collected in *month* | Local newsrooms minus collected |
 | Newsrooms | Their names |
 | Collected | The names of those collected |

@@ -10,10 +10,12 @@ the registry now; a month or a day (2026-03, 2026-03-01) is that month, by
 the dated map's rule (visuals.outlets.outlets_on) -- a newsroom that published
 that month and closed since is counted, one launched since is not. That is
 how the report counts March 2026. A local newsroom is an outlet the map
-draws: an active local publisher, whatever it publishes in. Collected is one
+draws: an active local publisher, whatever it publishes in -- print, replica,
+the web or only social media. Collected is one
 with articles in the corpus that month -- for the registry now, the March 2026
-count the registry carries; a reviewer's print, replica or social stands over
-articles found on its site.
+count the registry carries -- whatever a reviewer ruled it publishes in: the
+Dixon Pilot is a replica edition with 27 March articles, and the report counts
+it collected.
 """
 
 from datasets.geo import counties_in_state
@@ -56,12 +58,12 @@ def rows(as_of=None, state="MO"):
     counties = counties_in_state(state)
     ours = {fips for fips, _ in counties}
     by_county = {}
-    for o, category, _ in sorted(drawn, key=lambda d: d[0].name):
+    for o, _, articles in sorted(drawn, key=lambda d: d[0].name):
         key = o.county_fips if o.county_fips in ours else OTHER_STATE
-        by_county.setdefault(key, []).append((o, category))
+        by_county.setdefault(key, []).append((o, articles))
 
     def row(name, here):
-        collected = [o.name for o, category in here if category == "collected"]
+        collected = [o.name for o, articles in here if articles]
         return {
             COUNTY: name,
             NEWSROOMS: len(here),

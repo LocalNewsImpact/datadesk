@@ -282,6 +282,12 @@ def operating(events, on):
     outlet with a launch among them did not exist before it; one without --
     a relaunch included, which says it existed before -- existed from the
     start of the record.
+
+    A start dated only "by" a day counts from that day. Its earliest possible
+    day is the start of the record, which put StoneCounty.news (launched by
+    Aug. 5, 2026) on a March map, and sorted the relaunches of the Howell
+    County News and the Clinton County Leader before the closures they
+    followed, so both read as closed.
     """
     timeline = []
     for e in events:
@@ -289,7 +295,8 @@ def operating(events, on):
         if e.event in ENDS:
             timeline.append((latest, False))
         elif e.event in STARTS:
-            timeline.append((earliest, True))
+            by = (e.date_precision or "day") == "by"
+            timeline.append((e.effective_date if by else earliest, True))
     alive = not any(e.event == "launched" for e in events)
     for when, state in sorted(timeline, key=lambda t: t[0]):
         if when > on:
@@ -344,6 +351,24 @@ def _articles_in(source_ids, first, last):
 REVIEWED_KINDS = ("print", "replica", "social")
 
 
+def _merged_into_itself(event, outlet):
+    """A merger recorded on the outlet another paper merged into.
+
+    Monroe-Ralls carries the Ralls County Herald-Enterprise's 2021 merger
+    into Monroe-Ralls: the end of the Herald-Enterprise, not of Monroe-Ralls.
+    Matched by name, and only on an event recorded under another paper's
+    name: a host says nothing here, since a paper merged into another often
+    carries the other's host (Lee's Summit Missouri Journal News, merged into
+    The Kansas City Star, is on kansascity.com).
+    """
+    if event.event != "merged" or not outlet.name:
+        return False
+    if (getattr(event, "outlet_name", "") or "") == outlet.name:
+        return False
+    into = (getattr(event, "merged_into", "") or "").lower()
+    return outlet.name.lower() in into
+
+
 def outlets_on(first, last):
     """[(outlet, category, articles)] for a map dated to a month."""
     from visuals.models import Outlet
@@ -357,15 +382,20 @@ def outlets_on(first, last):
     counts = _articles_in({o.source_id for o in candidates if o.source_id}, first, last)
     drawn = []
     for o in candidates:
-        mine = events.get(o.outlet_id, [])
+        mine = [e for e in events.get(o.outlet_id, []) if not _merged_into_itself(e, o)]
         n = counts.get(o.source_id, 0) if o.source_id else 0
         was_there = operating(mine, first) or operating(mine, last)
         if not o.on_map:
             # Closed or merged since. Back on the map only where something
-            # says it was still going: a dated end after the month began,
-            # or articles published that month.
-            ended = [_span(e)[1] for e in mine if e.event in ENDS]
-            if not (n or (ended and max(ended) >= first)):
+            # says it was still going: articles published that month, or
+            # every dated end known to fall on or after the month's first
+            # day. One end after it is not enough: Lee's Summit Missouri
+            # Journal News merged in 2023 and carries a closure dated
+            # March 1, 2026. An end dated only "by" a day may have come at
+            # any time before it -- Farmington Press, merged by Oct. 10,
+            # 2026, no March articles -- so it does not bring an outlet back.
+            ended = [_span(e)[0] for e in mine if e.event in ENDS]
+            if not (n or (ended and min(ended) >= first)):
                 continue
         elif not was_there:
             continue

@@ -70,6 +70,21 @@ class TestOperating:
         assert not operating(history, D(2026, 7, 20))
         assert operating(history, D(2026, 9, 1))
 
+    def test_launched_by_a_date_counts_from_that_date(self):
+        """StoneCounty.news: launched by Aug. 5, 2026. Not on a March map."""
+        launched = [ev("launched", D(2026, 8, 5), "by")]
+        assert not operating(launched, D(2026, 3, 31))
+        assert operating(launched, D(2026, 8, 5))
+
+    def test_relaunched_by_a_date_follows_the_closure(self):
+        """The Howell County News: closed in June 2019, relaunched by July 1."""
+        history = [
+            ev("closed", D(2019, 6, 1), "month"),
+            ev("relaunched", D(2019, 7, 1), "by"),
+        ]
+        assert not operating(history, D(2019, 6, 30))
+        assert operating(history, D(2026, 3, 1))
+
     def test_closed_by_a_date_counts_from_that_date(self):
         closed = [ev("closed", D(2023, 11, 9), "by")]
         assert operating(closed, D(2023, 11, 8))
@@ -93,13 +108,14 @@ def _outlet(oid, name, *, on_map=True, status="active", category="not collected"
     )
 
 
-def _event(user, oid, name, kind, day, precision="day"):
+def _event(user, oid, name, kind, day, precision="day", merged_into=""):
     return OutletEvent.objects.create(
         outlet_id=oid,
         outlet_name=name,
         event=kind,
         effective_date=day,
         date_precision=precision,
+        merged_into=merged_into,
         note="test",
         recorded_by=user,
     )
@@ -160,6 +176,35 @@ class TestADatedMap:
         data = run_outlet_map({"as_of": "2026-03"})
         assert data["meta"]["as_of"] == "March 2026"
         assert "articles in March 2026" in data["points"][0]
+
+    def test_an_end_long_before_the_month_keeps_it_off(self, registry, user):
+        """Lee's Summit Missouri Journal News: merged in 2023, with a closure
+        dated March 1, 2026 as well. Not a March newsroom."""
+        _outlet("lsj", "Journal News", on_map=False, status="merged", category="")
+        _event(user, "lsj", "Journal News", "merged", D(2023, 3, 10))
+        _event(user, "lsj", "Journal News", "closed", D(2026, 3, 1), "month")
+        assert "Journal News" not in self.names({"as_of": "2026-03"})
+
+    def test_an_end_dated_only_by_a_day_does_not_bring_it_back(self, registry, user):
+        """Farmington Press: merged by Oct. 10, 2026, no March articles."""
+        _outlet("fp", "Farmington Press", on_map=False, status="merged", category="")
+        _event(user, "fp", "Farmington Press", "merged", D(2026, 10, 10), "by")
+        assert "Farmington Press" not in self.names({"as_of": "2026-03"})
+
+    def test_a_paper_merged_into_it_is_not_its_end(self, registry, user):
+        """Monroe-Ralls carries the Ralls County Herald-Enterprise's merger
+        into it."""
+        _outlet("mr", "Monroe-Ralls")
+        _event(
+            user,
+            "mr",
+            "Ralls County Herald-Enterprise",
+            "merged",
+            D(2021, 1, 1),
+            "year",
+            merged_into="Monroe-Ralls (monroe-ralls.com)",
+        )
+        assert "Monroe-Ralls" in self.names({"as_of": "2026-03"})
 
     def test_a_retracted_closure_does_not_count(self, registry, user):
         closure = OutletEvent.objects.get(outlet_id="barry")

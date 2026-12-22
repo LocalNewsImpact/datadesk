@@ -31,9 +31,18 @@ NOT_COLLECTED = "Not collected in March 2026"
 
 
 def _outlet(
-    oid, name, fips, county, category, on_map=True, status="active", state="MO"
+    oid,
+    name,
+    fips,
+    county,
+    category,
+    on_map=True,
+    status="active",
+    state="MO",
+    march=0,
 ):
     return Outlet.objects.create(
+        march_articles=march,
         outlet_id=oid,
         source_id=oid,
         name=name,
@@ -49,15 +58,18 @@ def _outlet(
 
 @pytest.fixture
 def registry(editor, monkeypatch):
-    _outlet("a", "Columbia Missourian", "29019", "Boone", "collected")
-    _outlet("b", "Boone County Journal", "29019", "Boone", "collected")
-    # A reviewer said replica; the articles on its site do not make it collected.
-    _outlet("c", "The Dixon Pilot", "29169", "Pulaski", "replica")
+    _outlet("a", "Columbia Missourian", "29019", "Boone", "collected", march=249)
+    _outlet("b", "Boone County Journal", "29019", "Boone", "collected", march=159)
+    # A reviewer said replica; its March articles still make it collected,
+    # as the report counts it.
+    _outlet("c", "The Dixon Pilot", "29169", "Pulaski", "replica", march=3)
+    # Published only on Facebook: a newsroom, counted in its county.
+    _outlet("f", "Pulaski County Mirror", "29169", "Pulaski", "social")
     # Published in March, closed in June: counted in March.
     _outlet("d", "Barry County Advertiser", "29009", "Barry", "", False, "closed")
     # Launched in August: not counted in March.
     _outlet("s", "StoneCounty.news", "29209", "Stone", "not collected")
-    _outlet("e", "KMBZ", "20091", "Johnson", "collected", state="KS")
+    _outlet("e", "KMBZ", "20091", "Johnson", "collected", state="KS", march=40)
     for oid, name, kind, day in (
         ("d", "Barry County Advertiser", "closed", dt.date(2026, 6, 1)),
         ("s", "StoneCounty.news", "launched", dt.date(2026, 8, 5)),
@@ -101,8 +113,22 @@ def test_newsrooms_and_those_collected_are_counted(registry):
     assert (boone[NEWSROOMS], boone[COLLECTED], boone[NOT_COLLECTED]) == (2, 2, 0)
     assert boone[NAMES] == ["Boone County Journal", "Columbia Missourian"]
     pulaski = _row(table, "Pulaski")
-    assert (pulaski[NEWSROOMS], pulaski[COLLECTED], pulaski[NOT_COLLECTED]) == (1, 0, 1)
-    assert pulaski[NAMES_COLLECTED] is None
+    assert (pulaski[NEWSROOMS], pulaski[COLLECTED], pulaski[NOT_COLLECTED]) == (2, 1, 1)
+    assert pulaski[NAMES] == ["Pulaski County Mirror", "The Dixon Pilot"]
+    assert pulaski[NAMES_COLLECTED] == ["The Dixon Pilot"]
+
+
+def test_a_social_only_outlet_is_a_newsroom_in_its_county(registry):
+    """Pulaski County Mirror publishes only on Facebook: Pulaski has two
+    newsrooms, as the report counts it."""
+    for table in (rows("2026-03"), rows()):
+        assert _row(table, "Pulaski")[NEWSROOMS] == 2
+
+
+def test_a_replica_with_articles_is_collected(registry):
+    """The Dixon Pilot: a replica edition with March articles, counted
+    collected, as the report's 182 count it."""
+    assert _row(rows("2026-03"), "Pulaski")[COLLECTED] == 1
 
 
 def test_march_counts_what_was_there_in_march(registry):
@@ -111,8 +137,8 @@ def test_march_counts_what_was_there_in_march(registry):
     assert _row(table, "Barry")[COLLECTED] == 1
     assert _row(table, "Stone")[NEWSROOMS] == 0
     assert _row(table, OTHER_STATE)[NAMES] == ["KMBZ"]
-    assert sum(r[NEWSROOMS] for r in table) == 5
-    assert sum(r[COLLECTED] for r in table) == 4
+    assert sum(r[NEWSROOMS] for r in table) == 6
+    assert sum(r[COLLECTED] for r in table) == 5
 
 
 def test_empty_is_the_registry_now(registry):
@@ -122,7 +148,7 @@ def test_empty_is_the_registry_now(registry):
     assert _row(table, "Barry")[NEWSROOMS] == 0
     assert _row(table, "Stone")[NEWSROOMS] == 1
     assert _row(table, "Boone")[COLLECTED] == 2
-    assert sum(r[NEWSROOMS] for r in table) == 5
+    assert sum(r[NEWSROOMS] for r in table) == 6
 
 
 def test_a_date_that_is_not_one_is_refused(registry):
