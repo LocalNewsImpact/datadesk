@@ -177,7 +177,7 @@ def _chart_options(visual):
 
     spec = visual.spec or {}
     filled = [role for role, value in (spec.get("roles") or {}).items() if value]
-    if visual.source_kind == REGISTRY:
+    if getattr(visual, "source_kind", None) == REGISTRY:
         # Not a role: what brings a registry table's date of record on screen.
         filled.append("registry")
     try:
