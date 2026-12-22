@@ -9,7 +9,15 @@ from django.utils import timezone
 
 from audit.models import AuditLogEntry
 from visuals.dispatch import notify_published
-from visuals.models import CORPUS, GCS, INLINE, STORIES, Visual, VisualSnapshot
+from visuals.models import (
+    CORPUS,
+    GCS,
+    INLINE,
+    REGISTRY,
+    STORIES,
+    Visual,
+    VisualSnapshot,
+)
 
 
 class DataSourceError(Exception):
@@ -332,6 +340,13 @@ def fetch_source_data(visual, wait=True):
         from visuals.outlet_stories import rows
 
         return rows()
+    if visual.source_kind == REGISTRY:
+        from visuals.outlet_counties import rows
+
+        try:
+            return rows((visual.config or {}).get("as_of"))
+        except ValueError as exc:
+            raise DataSourceError(str(exc)) from exc
     if visual.source_kind == CORPUS:
         from visuals.corpus import (
             CorpusSpecError,

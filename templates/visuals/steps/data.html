@@ -19,6 +19,25 @@ re-reads it, so a story added since this visual was last opened is in it.
     <button type="submit" class="primary">Re-read the list and continue</button>
   </div>
 </form>
+{% elif registry %}
+{% comment %}
+The registry is kept on the Outlets pages. This step re-reads it, so an outlet
+added or closed since this visual was last opened is counted.
+{% endcomment %}
+<div class="group">
+  <h4>The outlet registry, by county</h4>
+  <p class="notice">{{ rows }} count{{ rows|pluralize:"y,ies" }}{% if taken %}, read
+    {{ taken|date:"m-d-Y H:i" }}{% endif %}. A local newsroom is an outlet the
+    outlet map draws; collected in March 2026 is one with articles that month.
+    Outlets are added and corrected on <a href="{% url 'visuals:outlets' %}">Outlets</a>;
+    a published table updates when one is.</p>
+</div>
+<form method="post" id="step-form">
+  {% csrf_token %}
+  <div class="action-bar">
+    <button type="submit" class="primary">Re-read the registry and continue</button>
+  </div>
+</form>
 {% elif uploaded %}
 {% comment %}
 An upload's data step is the file. Whoever made the file decided its

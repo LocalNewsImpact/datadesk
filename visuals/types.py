@@ -842,6 +842,21 @@ CHART_TYPES = (
         TABLES,
         "The rows themselves.",
         options=(
+            # THE DATE OF RECORD, for a table of the outlet registry only: an
+            # upload's date is its file's. Shown through a pseudo-role that
+            # panels._chart_options adds for a registry visual.
+            Option(
+                "as_of",
+                "As of",
+                "text",
+                when="registry",
+                note=(
+                    "A month or a day, 2026-03 or 2026-03-01: the newsrooms "
+                    "operating that month, from the dates recorded as outlet "
+                    "events, and collected or not by that month's articles. "
+                    "Empty: the registry now."
+                ),
+            ),
             # OFF BY DEFAULT. A table saved before this existed is flat, and
             # one of them has twelve rows; nesting it on deploy would have
             # redrawn somebody's published table under them. Unticked writes
