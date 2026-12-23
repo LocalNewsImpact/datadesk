@@ -312,6 +312,17 @@ def _without_headline(request):
     return request.GET.get("headline", "").strip().lower() == "off"
 
 
+def _without_caption(request):
+    """Whether this embed leaves its subtitle to the page.
+
+    `?caption=off`. A report whose figures carry an editable caption under
+    their title printed the caption twice: once in its own text and once in
+    the embed. Apart from `?headline=off`, because a page that prints only a
+    title still wants the embed to say how to read the chart.
+    """
+    return request.GET.get("caption", "").strip().lower() == "off"
+
+
 def _asked_for_version(request):
     """The `?v=` a reader pinned, or None for whatever is current.
 
@@ -793,6 +804,7 @@ def embed(request, slug=None, uuid=None):
             "stamp": "",
             "theme_stamp": _theme_for(request, visual),
             "without_headline": _without_headline(request),
+            "without_caption": _without_caption(request),
             "geo_preload": _geo_preload(visual),
             "libs": libs_for(visual.render_config.get("kind")),
             "credit_name": credit[0],

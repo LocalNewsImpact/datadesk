@@ -44,6 +44,10 @@
     .dd-title, .dd-source { display: none; }
     .dd-footer { justify-content: flex-end; }
     {% endif %}
+    {% if without_caption %}
+    {# ?caption=off: the page prints the caption under its own figure title. #}
+    .dd-subtitle { display: none; }
+    {% endif %}
   </style>
 </head>
 <body>
