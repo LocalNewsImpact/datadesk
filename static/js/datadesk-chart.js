@@ -2484,7 +2484,13 @@
   // back on the right. One row rather than two stacked, because the way
   // back is a control and the takeaway is prose, and a control below
   // three lines of prose is one somebody has to hunt for.
+  //
+  // With neither, there is no top: an embed's table has no takeaway and no
+  // way back, and an empty head still drew its padding and rule -- a blank
+  // band and a stray line between the page's own figure title and the
+  // table. An empty fragment puts nothing in its place.
   function panelHead(takeaway, back) {
+    if (!takeaway && !back) return document.createDocumentFragment();
     const head = document.createElement("div");
     head.className = "dd-panel-head";
     const left = document.createElement("div");
@@ -4913,6 +4919,6 @@
   // hues is a fact about these functions, not about the page.
   global.DatadeskChart = {
     render, mount, renderTable,
-    __test: { civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot },
+    __test: { civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead },
   };
 })(window);
