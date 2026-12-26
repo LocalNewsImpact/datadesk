@@ -12,13 +12,16 @@
 
   var last = 0;
 
+  // The body, not the document. The root element is at least as tall as
+  // the frame's own viewport (`clientHeight`, and `scrollHeight` with it),
+  // so measuring it reported the frame's height back to the parent: a
+  // frame could grow but never shrink. A ten-row table in a 640px frame
+  // reported 640 and left 150px of blank page under it (report preview,
+  // 2026-12-26, Newsrooms by county). The embed's body has no margin and
+  // no minimum height, so its height is the content's.
   function height() {
     var body = document.body;
-    var html = document.documentElement;
-    return Math.max(
-      body.scrollHeight, body.offsetHeight,
-      html.clientHeight, html.scrollHeight, html.offsetHeight
-    );
+    return Math.max(body.scrollHeight, body.offsetHeight);
   }
 
   function report() {
