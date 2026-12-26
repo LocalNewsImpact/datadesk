@@ -1660,6 +1660,21 @@
   // where it no longer is. Not with `back` set: then the link is the way
   // back, in the data panel's head.
   const pagerToggle = new WeakMap();
+
+  // NOTHING MORE TO VIEW. "View data" opens every column of the visual's
+  // rows as a table. On a chart that is the numbers behind a drawing; on a
+  // table visual that hides none of its columns it is the same rows again,
+  // under a second link (report preview, 2026-12-26, Table 4). Offered on
+  // a table only when a column the author hid is in the data.
+  function viewsMoreData(config, data) {
+    if (!config || config.kind !== "table") return true;
+    const hidden = new Set(csvOf(config.hidden_columns));
+    if (!hidden.size) return false;
+    return tablesIn(data).some(({ rows }) => {
+      const first = rows.find((r) => r && typeof r === "object" && !Array.isArray(r));
+      return Boolean(first) && columnsOf(first).some((c) => hidden.has(c));
+    });
+  }
   function besidePager(el) {
     const figure = el.closest ? el.closest("figure") : null;
     const footer = figure ? figure.querySelector(".dd-footer") : null;
@@ -4637,7 +4652,10 @@
       bindCounties();
       interactive(dots, tip, (p) => byCategory ?
         tipHead(p.name) +
-        tipRow("kind", p.category) +
+        // "status", not "kind": collected, not collected, print, replica
+        // and social say where a newsroom stands in the study, not what
+        // sort of newsroom it is.
+        tipRow("status", p.category) +
         tipRow("place", p.place) +
         tipRow("county", p.county) +
         tipRow("owner", p.owner) +
@@ -4948,7 +4966,7 @@
   // five ordered levels come out as a progression or as five unrelated
   // hues is a fact about these functions, not about the page.
   global.DatadeskChart = {
-    render, mount, renderTable,
-    __test: { civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager },
+    render, mount, renderTable, viewsMoreData,
+    __test: { civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager, viewsMoreData },
   };
 })(window);
