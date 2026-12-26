@@ -341,10 +341,13 @@ def fetch_source_data(visual, wait=True):
 
         return rows()
     if visual.source_kind == REGISTRY:
-        from visuals.outlet_counties import rows
+        from visuals.outlet_counties import newsrooms, rows
 
+        config = visual.config or {}
         try:
-            return rows((visual.config or {}).get("as_of"))
+            if config.get("registry_rows") == "newsrooms":
+                return newsrooms(config.get("as_of"))
+            return rows(config.get("as_of"))
         except ValueError as exc:
             raise DataSourceError(str(exc)) from exc
     if visual.source_kind == CORPUS:

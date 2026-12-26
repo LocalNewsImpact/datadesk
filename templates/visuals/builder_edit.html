@@ -306,6 +306,15 @@
                 <option value="10">10</option>
               </select>
             </label>
+            {% if visual.source_kind == "registry" %}
+            <!-- What a row of a registry table is (docs/OUTLET_COUNTY_TABLE.md). -->
+            <label data-kinds="table">Rows
+              <select name="registry_rows">
+                <option value="">one per county</option>
+                <option value="newsrooms">one per newsroom</option>
+              </select>
+            </label>
+            {% endif %}
             <label data-kinds="table">Rows per page
               <select name="page_rows">
                 <option value="">100</option>

@@ -42,6 +42,23 @@ it.
 The table is datadesk's table visual: sortable by any column, with a filter
 box. Hide the name columns, or make them detail columns, on the Look step.
 
+## One row per newsroom
+
+Set **Rows** to "One per newsroom" on the Look step and the same source gives
+one row per newsroom on the date of record instead:
+
+| Column | What it is |
+| --- | --- |
+| Publisher | The outlet's name |
+| Owner | Its owner; independent newsrooms (no owner) sort last |
+| URL | Its host |
+| Address | Its street address |
+| County | Its county |
+| Medium | Its crawler `sources` record's type, in the corpus's spelling (`print_native` reads print native); for an outlet we do not crawl, print native when the registry draws it as print or replica, else blank |
+
+Medium is read from `sources` each refresh, so a type corrected there is in
+the next snapshot. Rows sort by owner, then publisher.
+
 ## Staying current
 
 - An outlet event recorded on an outlet's page, or an outlet added on "Add an
@@ -50,3 +67,5 @@ box. Hide the name columns, or make them detail columns, on the Look step.
   The Publish visuals job refreshes snapshots daily and after each deploy; a
   table marked "keep updated" is re-pinned by it.
 - A draft re-reads the registry on its Data step.
+- A type corrected on a crawler `sources` record is not an outlet event: a
+  per-newsroom table shows it at the next Publish visuals run, or a re-pin.
