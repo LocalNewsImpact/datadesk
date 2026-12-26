@@ -857,6 +857,19 @@ CHART_TYPES = (
                     "Empty: the registry now."
                 ),
             ),
+            # WHAT A ROW IS, for a table of the outlet registry only. A county
+            # by default, as the county table has always been drawn.
+            Option(
+                "registry_rows",
+                "Rows",
+                when="registry",
+                values=(("", "One per county"), ("newsrooms", "One per newsroom")),
+                note=(
+                    "One per newsroom: publisher, owner, URL, address, county "
+                    "and medium, the medium read from the crawler's source "
+                    "record."
+                ),
+            ),
             # OFF BY DEFAULT. A table saved before this existed is flat, and
             # one of them has twelve rows; nesting it on deploy would have
             # redrawn somebody's published table under them. Unticked writes

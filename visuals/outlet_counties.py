@@ -1,4 +1,5 @@
-"""The outlet registry as a table: one row per county, with its newsrooms.
+"""The outlet registry as a table: one row per county, with its newsrooms --
+or, with `registry_rows = "newsrooms"`, one row per newsroom.
 
 A table visual's source (`Visual.source_kind == "registry"`), read from the
 registry table each time it is refreshed, so it says what the registry says
@@ -19,6 +20,7 @@ it collected.
 """
 
 from datasets.geo import counties_in_state
+from datasets.publishers import spelling_of
 from visuals.models import REGISTRY, Outlet, Visual
 from visuals.outlets import as_of_period, outlets_on
 
@@ -44,16 +46,7 @@ def rows(as_of=None, state="MO"):
     newsroom is located outside it, on the date of record `as_of` (empty: now).
     A county with no newsroom is a row with a 0: a news desert is a row, not a
     missing one. Raises ValueError for a date that is not one."""
-    period = as_of_period(as_of)
-    if period:
-        first, last, when = period
-        drawn = outlets_on(first, last)
-    else:
-        when = REGISTRY_MONTH
-        drawn = [
-            (o, o.category, o.march_articles)
-            for o in Outlet.objects.filter(on_map=True)
-        ]
+    drawn, when = _drawn(as_of)
     collected_col, not_collected_col = columns(when)
     counties = counties_in_state(state)
     ours = {fips for fips, _ in counties}
@@ -77,6 +70,70 @@ def rows(as_of=None, state="MO"):
     if by_county.get(OTHER_STATE):
         out.append(row(OTHER_STATE, by_county[OTHER_STATE]))
     return out
+
+
+#: The per-newsroom table's columns, in order.
+PUBLISHER = "Publisher"
+OWNER = "Owner"
+URL = "URL"
+ADDRESS = "Address"
+MEDIUM = "Medium"
+#: What an outlet we do not crawl publishes in, from how the registry has it
+#: drawn: a print paper and a replica edition are both a newspaper's.
+UNCRAWLED_MEDIUM = {"print": "print native", "replica": "print native"}
+
+
+def _drawn(as_of):
+    """(outlet, category, articles) for the date of record, and its label."""
+    period = as_of_period(as_of)
+    if period:
+        first, last, when = period
+        return outlets_on(first, last), when
+    return [
+        (o, o.category, o.march_articles) for o in Outlet.objects.filter(on_map=True)
+    ], REGISTRY_MONTH
+
+
+def medium_of(outlet, category, sources):
+    """What a newsroom publishes in, in the corpus's spelling.
+
+    A crawled newsroom's is its `sources` record's type, read now: that row
+    is where the type is corrected, so a table reading anything else goes
+    stale the day the record is fixed (Table 4, 2026-12-26: "newspaper" for
+    a paper `sources` calls print native). An outlet we do not crawl has no
+    such record; a print or replica one is a newspaper's.
+    """
+    source = sources.get(outlet.source_id) if outlet.source_id else None
+    if source is not None and source.type:
+        return spelling_of("publisher_type", source.type) or source.type.strip()
+    return UNCRAWLED_MEDIUM.get(category or outlet.category, "")
+
+
+def newsrooms(as_of=None):
+    """One row per newsroom on the date of record: who publishes it, where,
+    and in what. Ordered by owner, then name, as the registry's owners page
+    lists them."""
+    from explorer.models import Source
+
+    drawn, _ = _drawn(as_of)
+    ids = [o.source_id for o, _, _ in drawn if o.source_id]
+    sources = Source.objects.using("crawler").in_bulk(ids) if ids else {}
+    out = [
+        {
+            PUBLISHER: o.name,
+            OWNER: o.owner or "",
+            URL: o.host or "",
+            ADDRESS: o.address or "",
+            COUNTY: o.county or "",
+            MEDIUM: medium_of(o, category, sources),
+        }
+        for o, category, _ in drawn
+    ]
+    # Owned before independent, then by owner and name, as the registry's
+    # owners page lists them.
+    return sorted(
+        out, key=lambda r: (not r[OWNER], r[OWNER].lower(), r[PUBLISHER].lower())
+    )
 
 
 def refresh_published(actor):
