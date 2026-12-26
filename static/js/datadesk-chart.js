@@ -1159,6 +1159,7 @@
       const from = page * PAGE;
       const slice = items.slice(from, from + PAGE);
       pager.hidden = pages === 1;
+      if (pager.onPages) pager.onPages();
       prev.disabled = page === 0;
       next.disabled = page === pages - 1;
       where.textContent = `${(from + 1).toLocaleString()}\u2013${(from + slice.length).toLocaleString()} of ${items.length.toLocaleString()}`;
@@ -1645,6 +1646,35 @@
       el.appendChild(oneTable(rows, config));
     }
     creditLine(el, credits);
+    if (!back) besidePager(el);
+  }
+
+  // "VIEW DATA" BESIDE THE PAGER. A table drawn as the visual itself has
+  // its pager under the rows, and the figure's "View data" sits in the
+  // footer under that: two rows of controls, the second holding one link
+  // (report preview, 2026-12-26, the Missouri publishers table). While
+  // the table has more than one page the link goes to the right end of
+  // the pager row; with one page, back to the footer, beside the source
+  // line. Each redraw replaces the pager and the link with it, so the
+  // link is remembered per chart rather than looked up in the footer,
+  // where it no longer is. Not with `back` set: then the link is the way
+  // back, in the data panel's head.
+  const pagerToggle = new WeakMap();
+  function besidePager(el) {
+    const figure = el.closest ? el.closest("figure") : null;
+    const footer = figure ? figure.querySelector(".dd-footer") : null;
+    if (!footer) return;
+    const toggle = footer.querySelector(".dd-toggle") || pagerToggle.get(el);
+    if (!toggle) return;
+    pagerToggle.set(el, toggle);
+    const pagers = el.querySelectorAll(".dd-pager");
+    const pager = pagers[pagers.length - 1];
+    const place = () => {
+      if (pager && !pager.hidden) pager.appendChild(toggle);
+      else footer.appendChild(toggle);
+    };
+    if (pager) pager.onPages = place;
+    place();
   }
 
   // A GEOID says what it is by how long it is. Making this a setting is
@@ -4919,6 +4949,6 @@
   // hues is a fact about these functions, not about the page.
   global.DatadeskChart = {
     render, mount, renderTable,
-    __test: { civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead },
+    __test: { civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager },
   };
 })(window);

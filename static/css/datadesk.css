@@ -1229,6 +1229,8 @@ label.stacked input, label.stacked textarea, label.stacked select {
   margin: var(--s-2) 0 0; }
 .dd-pager-at { color: var(--text-3); font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums; }
+/* The figure's "View data", moved here while the table has pages. */
+.dd-pager > .dd-toggle { margin-left: auto; }
 .dd-stack { display: flex; flex-direction: column; }
 .dd-line { white-space: nowrap; line-height: 1.5; min-height: 1.5em; }
 .dd-table .dd-said { color: transparent; }
