@@ -120,6 +120,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function draw(payload) {
     data = payload.data;
+    // A table showing all of its columns has nothing more to view.
+    toggle.hidden = !DatadeskChart.viewsMoreData(config, data);
     const stamp = el.closest("figure").querySelector(".dd-version");
     if (stamp && payload.version) {
       // 08/25/2026 -- the form the request asked for, built from the
