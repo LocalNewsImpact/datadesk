@@ -4637,7 +4637,10 @@
       bindCounties();
       interactive(dots, tip, (p) => byCategory ?
         tipHead(p.name) +
-        tipRow("kind", p.category) +
+        // "status", not "kind": collected, not collected, print, replica
+        // and social say where a newsroom stands in the study, not what
+        // sort of newsroom it is.
+        tipRow("status", p.category) +
         tipRow("place", p.place) +
         tipRow("county", p.county) +
         tipRow("owner", p.owner) +
