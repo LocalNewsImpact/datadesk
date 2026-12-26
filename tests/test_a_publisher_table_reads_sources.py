@@ -103,3 +103,34 @@ def test_the_rows_option_is_offered_for_a_registry_table_only(editor):
     upload = Visual(source_kind="inline", config={"kind": "table"})
     assert "registry_rows" in [o.id for o in _chart_options(registry)]
     assert "registry_rows" not in [o.id for o in _chart_options(upload)]
+
+
+def test_a_month_and_since_lists_both_each_once(typed):
+    """Table 4: every newsroom active in March 2026, and every one newly
+    active since. Closed after March is in; launched after it is in."""
+    table = newsrooms("2026-03", since=True)
+    names = [r[PUBLISHER] for r in table]
+    assert "Barry County Advertiser" in names  # closed in June
+    assert "StoneCounty.news" in names  # launched in August
+    assert len(names) == len(set(names))
+
+
+def test_a_registry_visual_can_ask_for_a_month_and_since(editor, typed):
+    from visuals.services import refresh_snapshot
+
+    visual = Visual.objects.create(
+        slug="publishers-since",
+        title="Publishers",
+        template="builder",
+        source_kind=REGISTRY,
+        created_by=editor,
+        config={
+            "kind": "table",
+            "registry_rows": "newsrooms",
+            "as_of": "2026-03",
+            "registry_since": True,
+        },
+    )
+    refresh_snapshot(visual, editor)
+    names = {r[PUBLISHER] for r in visual.snapshots.get().data}
+    assert {"Barry County Advertiser", "StoneCounty.news"} <= names

@@ -108,6 +108,7 @@ _STRING_KEYS = (
     "list_limit",
     # What a row of a registry table is (visuals.outlet_counties).
     "registry_rows",
+    "registry_since",
     "page_rows",
     # The grouped table reads long-form rows and nests them: one row per
     # subject, the items repeating under it, the group the items belong to,
