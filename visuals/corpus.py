@@ -24,6 +24,7 @@ from datetime import UTC
 
 from django.db.models import (
     Avg,
+    Case,
     CharField,
     Count,
     F,
@@ -34,9 +35,17 @@ from django.db.models import (
     Subquery,
     Sum,
     Value,
+    When,
 )
 from django.db.models.fields.json import KeyTextTransform
-from django.db.models.functions import Substr, TruncMonth, TruncYear
+from django.db.models.functions import (
+    Lower,
+    Replace,
+    Substr,
+    Trim,
+    TruncMonth,
+    TruncYear,
+)
 
 from accounts.access import ALL_SCOPES
 from datasets.blockplace import ladder, places_for_blocks
@@ -83,6 +92,50 @@ BYLINE_NAMES = Func(
     function="regexp_split_to_table",
     output_field=CharField(),
 )
+
+
+def _newsroom_type():
+    """The report's five newsroom kinds as one expression."""
+    from django.db.models.lookups import Exact, In
+
+    spelt = {key: list(spellings) for key, _label, _canon, spellings in PUBLISHER_KINDS}
+    text = CharField()
+    kind = Lower(
+        Trim(
+            Replace(
+                F("candidate_link__source__type"),
+                Value("_", output_field=text),
+                Value(" ", output_field=text),
+                output_field=text,
+            ),
+            output_field=text,
+        ),
+        output_field=text,
+    )
+    frequency = Lower(
+        Trim(
+            KeyTextTransform("frequency", "candidate_link__source__meta"),
+            output_field=text,
+        ),
+        output_field=text,
+    )
+    print_kind = Case(
+        When(Exact(frequency, "daily"), then=Value("Print (daily)")),
+        default=Value("Print (less than daily)"),
+        output_field=CharField(),
+    )
+    return Case(
+        When(In(kind, spelt["print"]), then=print_kind),
+        When(In(kind, spelt["tv"]), then=Value("Television")),
+        When(In(kind, spelt["radio"]), then=Value("Radio")),
+        When(In(kind, spelt["digital"]), then=Value("Digital only")),
+        default=Value(None),
+        output_field=CharField(),
+    )
+
+
+NEWSROOM_TYPE = _newsroom_type()
+
 
 DIMENSIONS = {
     "dataset": {
@@ -182,6 +235,25 @@ DIMENSIONS = {
             "Daily, weekly, bi-weekly, monthly, or continuous. Recorded "
             "for 236 of the 1,149 publishers and blank on the rest, so a "
             "filter on it is a filter on the ones that carry it."
+        ),
+    },
+    "newsroom_type": {
+        "label": "Newsroom type",
+        # The report's five kinds (Table 6 of the State of Local News in
+        # Missouri): print split into daily and less than daily by its
+        # recorded frequency, then television, radio and digital only.
+        # Built from the same two directory fields as Publisher type and
+        # How often it publishes, and from the spellings those groups
+        # already fold (datasets.publishers), so one kind spelt two ways
+        # is still one kind. A source whose type says neither print nor
+        # broadcast nor digital -- or only "broadcast" -- is left blank
+        # rather than guessed.
+        "expr": NEWSROOM_TYPE,
+        "note": (
+            "Print (daily), Print (less than daily), Television, Radio, "
+            "Digital only. Print is daily when its recorded frequency is "
+            "daily, and less than daily otherwise, including where no "
+            "frequency is recorded."
         ),
     },
     "author": {
@@ -1213,6 +1285,7 @@ GROUP_OF = {
     "publisher_state": "publisher",
     "publisher_type": "publisher",
     "publisher_frequency": "publisher",
+    "newsroom_type": "publisher",
     "author": "story",
     "status": "pipeline",
     "wire": "story",
