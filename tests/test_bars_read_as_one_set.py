@@ -57,7 +57,20 @@ class TestTheDivider:
 class TestTheKey:
     def test_plot_draws_no_legend(self):
         assert "color: color ? { ...color, legend: false } : color," in JS
-        assert "if (keyed) el.prepend(swatchLegend(color.domain, color.range));" in JS
+        assert "if (keyed) {" in JS
+        assert ": swatchLegend(color.domain, color.range));" in JS
+
+    def test_a_standing_stack_lists_its_series_from_the_top(self):
+        """The first series sits at the bottom of a standing stack, so the
+        key, read from the top, lists the top segment first."""
+        assert (
+            'const fromTop = kind === "bar" && !horizontal && series && '
+            "config.stacked !== false;" in JS
+        )
+        assert (
+            "swatchLegend([...color.domain].reverse(), [...color.range].reverse())"
+            in JS
+        )
 
     def test_one_item_per_category_in_order(self):
         """A key built in node with a stand-in document: one swatch and one
