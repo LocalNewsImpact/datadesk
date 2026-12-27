@@ -27,6 +27,10 @@ substitutions:
   _BASE_TAG: ""
   _SERVICE: datadesk
   _RUN_SA: datadesk-run@lnic-datadesk.iam.gserviceaccount.com
+  # Cloudflare Turnstile widget "datadesk public suggestions", for the public
+  # suggestion form (docs/PUBLIC_SUGGESTIONS.md). A site key is public: it is
+  # in every page that shows the widget. Its secret is turnstile-secret-key.
+  _TURNSTILE_SITE_KEY: "0x4AAAAAAHDRuuGIrFryECcp"
   _SQL_INSTANCE: mizzou-news-crawler:us-central1:mizzou-db-prod-ssd
   _ADMIN_HOST: datadesk.localnewsimpact.org
   # The second front end this image serves, in its own project.
@@ -176,8 +180,8 @@ steps:
           $$TRAFFIC_FLAGS \
           --image "$$IMAGE" --region "${_REGION}" --project "$PROJECT_ID" \
           --service-account "${_RUN_SA}" \
-          --set-secrets "DJANGO_SECRET_KEY=django-secret-key:latest,DB_PASSWORD=db-password:latest,CRAWLER_DB_PASSWORD=crawler-ro-password:latest,CRAWLER_RW_DB_PASSWORD=crawler-rw-password:latest,GOOGLE_OAUTH_CLIENT_ID=google-oauth-client-id:latest,GOOGLE_OAUTH_CLIENT_SECRET=google-oauth-client-secret:latest,GMAIL_CREDENTIALS_JSON=gmail-credentials:latest,CARTO_BASEMAPS_KEY=carto-basemaps-key:latest" \
-          --set-env-vars "^|^CLOUD_SQL_CONNECTION_NAME=${_SQL_INSTANCE}|DB_NAME=datadesk|DB_USER=datadesk|CRAWLER_DB_NAME=mizzou|CRAWLER_DB_USER=datadesk_ro|CRAWLER_RW_DB_USER=datadesk_rw|ALLOWED_AUTH_DOMAINS=localnewsimpact.org|DJANGO_ALLOWED_HOSTS=${_ADMIN_HOST},.run.app|DJANGO_CSRF_TRUSTED_ORIGINS=https://${_ADMIN_HOST}|SESSION_COOKIE_DOMAIN=.localnewsimpact.org|GMAIL_DELEGATED_USER=chair@localnewsimpact.org" \
+          --set-secrets "DJANGO_SECRET_KEY=django-secret-key:latest,DB_PASSWORD=db-password:latest,CRAWLER_DB_PASSWORD=crawler-ro-password:latest,CRAWLER_RW_DB_PASSWORD=crawler-rw-password:latest,GOOGLE_OAUTH_CLIENT_ID=google-oauth-client-id:latest,GOOGLE_OAUTH_CLIENT_SECRET=google-oauth-client-secret:latest,GMAIL_CREDENTIALS_JSON=gmail-credentials:latest,CARTO_BASEMAPS_KEY=carto-basemaps-key:latest,TURNSTILE_SECRET_KEY=turnstile-secret-key:latest" \
+          --set-env-vars "^|^CLOUD_SQL_CONNECTION_NAME=${_SQL_INSTANCE}|DB_NAME=datadesk|DB_USER=datadesk|CRAWLER_DB_NAME=mizzou|CRAWLER_DB_USER=datadesk_ro|CRAWLER_RW_DB_USER=datadesk_rw|ALLOWED_AUTH_DOMAINS=localnewsimpact.org|DJANGO_ALLOWED_HOSTS=${_ADMIN_HOST},.run.app|DJANGO_CSRF_TRUSTED_ORIGINS=https://${_ADMIN_HOST}|SESSION_COOKIE_DOMAIN=.localnewsimpact.org|GMAIL_DELEGATED_USER=chair@localnewsimpact.org|TURNSTILE_SITE_KEY=${_TURNSTILE_SITE_KEY}" \
           --set-cloudsql-instances "${_SQL_INSTANCE}" \
           --ingress all --allow-unauthenticated \
           --min-instances 0
