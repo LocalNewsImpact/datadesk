@@ -96,3 +96,19 @@ def test_an_old_snapshot_reads_as_community_life_in_a_chart():
 def test_the_cin_colours_list_community_life():
     order = value("T.taxonomy('cin', T.theme('datadesk')).order", libs=())
     assert "Community Life" in order and "Civic Life" not in order
+
+
+def test_console_tables_print_the_codebook_name(v2):
+    from explorer.templatetags.datadesk import cin_name
+
+    assert cin_name("Civic Life") == "Community Life"
+    assert cin_name("Sports") == "Sports"
+    assert cin_name(None) is None
+
+
+def test_the_label_menu_shows_the_new_name_and_filters_by_the_stored_one():
+    from pathlib import Path
+
+    menu = Path("templates/explorer/articles.html").read_text()
+    assert '<option value="{{ s }}"' in menu
+    assert "{{ s|cin_name }}</option>" in menu

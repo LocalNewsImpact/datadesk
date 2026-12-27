@@ -301,3 +301,14 @@ def section_groups(context):
     if request is None or not getattr(request, "user", None):
         return ()
     return groups_for(request.user)
+
+
+@register.filter
+def cin_name(label):
+    """A stored CIN label as the current codebook shows it: "Civic Life"
+    reads "Community Life" under V2. The stored value is unchanged."""
+    if not label:
+        return label
+    from review.classification import shown_cin_names
+
+    return shown_cin_names().get(label) or label

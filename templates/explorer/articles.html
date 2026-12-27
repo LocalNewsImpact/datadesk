@@ -39,7 +39,7 @@
       <select name="label">
         <option value="">all</option>
         {% for s in vocab.labels %}
-        <option {% if params.label == s %}selected{% endif %}>{{ s }}</option>
+        <option value="{{ s }}" {% if params.label == s %}selected{% endif %}>{{ s|cin_name }}</option>
         {% endfor %}
       </select>
     </label>
