@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Public suggestion links — Datadesk{% endblock %}
+
+{% block content %}
+<section class="card card-wide">
+  <h1>Public suggestion links</h1>
+  <p class="notice">Each link is a form for one dataset, opened only from the
+  page you name and framed only by it. What a reader sends goes to
+  <a href="{% url 'review:proposals' %}">Publisher records to review</a> as a
+  proposal; nothing is written until a reviewer accepts it.
+  (docs/PUBLIC_SUGGESTIONS.md)</p>
+  {% if not configured %}
+    <p class="error">Turnstile has no key configured, so every link refuses
+    submissions until <code>TURNSTILE_SITE_KEY</code> and
+    <code>TURNSTILE_SECRET_KEY</code> are set.</p>
+  {% endif %}
+  {% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
+
+  <form method="post" class="action-bar">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <label>Dataset
+      <select name="dataset" required>
+        {% for d in datasets %}<option value="{{ d.slug }}">{{ d.label }}</option>{% endfor %}
+      </select></label>
+    <label>Reached from <input type="url" name="referrer_url" required placeholder="https://example.org/report/" size="40"></label>
+    <label>A day <input type="number" name="daily_limit" min="1" placeholder="50" style="width:5rem"></label>
+    <label>A day per person <input type="number" name="per_address_daily_limit" min="1" placeholder="5" style="width:5rem"></label>
+    <button type="submit" class="primary">Make a link</button>
+  </form>
+
+  <table class="data">
+    <thead><tr><th>Dataset</th><th>Reached from</th><th>Link</th><th>Limits</th><th>Sent</th><th></th></tr></thead>
+    <tbody>
+    {% for f in forms %}
+      <tr{% if not f.active %} class="muted"{% endif %}>
+        <td>{{ f.dataset }}</td>
+        <td><a href="{{ f.referrer_url }}">{{ f.referrer_url }}</a></td>
+        <td><code>{{ base }}{% url 'suggest' f.uuid %}</code><br>
+          <span class="hint">embed: <code>&lt;iframe src="{{ base }}{% url 'suggest' f.uuid %}" referrerpolicy="no-referrer-when-downgrade" width="100%" height="900"&gt;&lt;/iframe&gt;</code></span></td>
+        <td>{{ f.daily_limit }} a day, {{ f.per_address_daily_limit }} per person</td>
+        <td>{{ f.receipts.count }}</td>
+        <td>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="uuid" value="{{ f.uuid }}">
+            {% if f.active %}
+              <button name="action" value="deactivate">Switch off</button>
+            {% else %}
+              <button name="action" value="activate">Switch on</button>
+            {% endif %}
+          </form>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6">No links yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
