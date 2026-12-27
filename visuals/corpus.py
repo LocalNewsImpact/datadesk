@@ -2743,8 +2743,10 @@ def corpus_version():
 def _stamp_now(
     Article, ArticleEnrichment, ArticleGeoid, ArticlePlaceManual, DatasetSource
 ):
-    """The seven queries, and the stamp they make. Handed its models by
+    """The eight queries, and the stamp they make. Handed its models by
     `corpus_version`, which is the function that says what the stamp sees."""
+    import hashlib
+
     from django.core.cache import cache
     from django.db.models import Max
 
@@ -2796,6 +2798,18 @@ def _stamp_now(
     # indistinguishable from one that did not, to every part above. A count
     # moves when rows go away, which is the whole point.
     geoids = ArticleGeoid.objects.count()
+    # AN EIGHTH PART: the names the codebook shows.
+    #
+    # Not the corpus, but it changes the answer. A CIN label is stored as
+    # the model's class name and printed as the latest frozen codebook
+    # names it ("Civic Life" reads "Community Life" under V2). On
+    # 2026-12-27 that mapping reached the visuals, and every re-pinned CIN
+    # chart still said "Civic Life": the answers had been counted before
+    # the deploy, none of the seven parts moved, so the keys held. Freezing
+    # a codebook that renames a category now moves the stamp.
+    from review.classification import shown_cin_names
+
+    names = sorted(shown_cin_names().items())
     stamp = (
         f"{newest.isoformat() if newest else 'empty'}"
         f":{DatasetSource.objects.count()}"
@@ -2804,6 +2818,7 @@ def _stamp_now(
         f":{_publisher_fingerprint()}"
         f":{extracted.isoformat() if extracted else 'none'}"
         f":{geoids}"
+        f":{hashlib.sha1(repr(names).encode()).hexdigest()[:12]}"
     )
     cache.set("corpus.version", stamp, VERSION_CACHE_SECONDS)
     cache.set("corpus.version.previous", stamp, PREVIOUS_VERSION_SECONDS)
