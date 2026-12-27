@@ -52,8 +52,12 @@ Each check turns away a different kind of traffic, and none is enough alone.
 
 ## Configuration
 
-- `TURNSTILE_SITE_KEY`: the widget's site key, an environment variable.
-- `TURNSTILE_SECRET_KEY`: from Secret Manager (`turnstile-secret-key`), set on
-  the Cloud Run service with `--update-secrets`.
+The Cloudflare Turnstile widget is "datadesk public suggestions", managed
+mode, hostname `datadesk.localnewsimpact.org`. Both values are set by the
+deploy (`gcp/cloudbuild/cloudbuild-datadesk.yaml`), which replaces the
+service's environment on every run, so neither is set by hand:
 
-The Turnstile widget's hostnames must include `datadesk.localnewsimpact.org`.
+- `TURNSTILE_SITE_KEY`: the widget's site key, the `_TURNSTILE_SITE_KEY`
+  substitution. Public: every page with the widget carries it.
+- `TURNSTILE_SECRET_KEY`: Secret Manager `turnstile-secret-key` in
+  `lnic-datadesk`.
