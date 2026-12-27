@@ -221,3 +221,57 @@ def test_an_editor_makes_a_link(crawler_schema, editor):
         {"action": "create", "dataset": "missouri", "referrer_url": "http://x.org/"},
     )
     assert r.status_code == 400
+
+
+HEADLINE = "Suggest an update or addition to the State of Missouri News Report"
+
+
+@override_settings(**KEYS)
+def test_a_link_shows_its_own_wording(form):
+    form.headline = HEADLINE
+    form.intro = "Tell us what the report missed."
+    form.thanks = "Received: the report team will read it."
+    form.save()
+    page = _open(Client(), form).content.decode()
+    assert f"<h1>{HEADLINE}</h1>" in page and "what the report missed" in page
+    r = _send(form)
+    assert "the report team will read it" in r.content.decode()
+
+
+@override_settings(**KEYS)
+def test_with_no_wording_the_defaults_name_the_dataset(form):
+    page = _open(Client(), form).content.decode()
+    assert "<h1>Suggest a newsroom for Missouri</h1>" in page
+    assert suggestions.DEFAULT_INTRO.split(";")[0] in page
+
+
+@override_settings(**KEYS)
+def test_opened_from_elsewhere_it_shows_the_form_and_where_to_send_it(form):
+    r = Client().get(_url(form))
+    page = r.content.decode()
+    assert r.status_code == 403
+    assert 'name="host"' in page and "<fieldset disabled" in page
+    assert f'href="{PAGE}"' in page
+    assert "cf-turnstile" not in page
+
+
+def test_an_editor_sets_a_links_wording(crawler_schema, editor):
+    from audit.models import AuditLogEntry
+
+    made = SuggestionForm.objects.create(
+        dataset="missouri", referrer_url=PAGE, created_by=editor
+    )
+    Dataset.objects.using("crawler").create(
+        id="d-mo", slug="missouri", label="Missouri"
+    )
+    client = Client()
+    client.force_login(editor)
+    r = client.post(
+        "/review/suggestion-forms/",
+        {"action": "wording", "uuid": str(made.uuid), "headline": HEADLINE},
+    )
+    assert r.status_code == 302
+    made.refresh_from_db()
+    assert (made.headline, made.intro) == (HEADLINE, "")
+    entry = AuditLogEntry.objects.get(action="suggestion_form:wording")
+    assert entry.after["headline"] == HEADLINE and entry.before["headline"] == ""

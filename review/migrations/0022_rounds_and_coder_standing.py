@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("review", "0021_codebook_versions"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("review", "0027_round_waiting_coders"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

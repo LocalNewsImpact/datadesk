@@ -56,8 +56,7 @@ meant, move the pin.
 CLASSES = {
     "P": [
         "One place",
-        "A town, a neighbourhood, an address or a site. Type it, or pin it "
-        "on the map.",
+        "A town, a neighbourhood, an address or a site. Type it, or pin it on the map.",
     ],
     "R": [
         "Several towns, a county, or a wider area",
