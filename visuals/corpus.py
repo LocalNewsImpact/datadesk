@@ -94,6 +94,48 @@ BYLINE_NAMES = Func(
 )
 
 
+class ShownCinLabel(Case):
+    """A CIN label column, as the current codebook names it.
+
+    Built when the query is, from `review.classification.shown_cin_names`,
+    so a name changed in the codebook reaches every chart without a
+    deploy. Grouping, filtering and the rows all see the shown name.
+    """
+
+    def __init__(self, column):
+        self.column = column
+        super().__init__(default=F(column), output_field=CharField())
+
+    def resolve_expression(self, *args, **kwargs):
+        from review.classification import shown_cin_names
+
+        whens = [
+            When(**{self.column: stored}, then=Value(shown))
+            for stored, shown in shown_cin_names().items()
+            if shown and shown != stored
+        ]
+        if not whens:
+            return F(self.column).resolve_expression(*args, **kwargs)
+        return Case(
+            *whens, default=F(self.column), output_field=CharField()
+        ).resolve_expression(*args, **kwargs)
+
+
+def shown_cin_label(label):
+    """One stored CIN label as the codebook shows it."""
+    from review.classification import shown_cin_names
+
+    return shown_cin_names().get(label) or label
+
+
+def stored_cin_labels(name):
+    """Every stored label a name can mean: itself, and whatever the
+    codebook shows under it."""
+    from review.classification import shown_cin_names
+
+    return [name] + [s for s, shown in shown_cin_names().items() if shown == name]
+
+
 def _newsroom_type():
     """The report's five newsroom kinds as one expression."""
     from django.db.models.lookups import Exact, In
@@ -338,8 +380,13 @@ DIMENSIONS = {
     "wire": {"label": "Wire state", "expr": F("wire_check_status")},
     # The CIN taxonomy, as the classifier records it on the article:
     # a primary need and its runner-up. Their cross-tab is the chord.
-    "cin_primary": {"label": "CIN (primary)", "expr": F("primary_label")},
-    "cin_alternate": {"label": "CIN (alternate)", "expr": F("alternate_label")},
+    # The name the codebook shows, not the stored class name: V2 shows
+    # Civic Life as Community Life. The stored label is unchanged.
+    "cin_primary": {"label": "CIN (primary)", "expr": ShownCinLabel("primary_label")},
+    "cin_alternate": {
+        "label": "CIN (alternate)",
+        "expr": ShownCinLabel("alternate_label"),
+    },
     "month": {"label": "Month published", "expr": TruncMonth("publish_date")},
     "year": {"label": "Year published", "expr": TruncYear("publish_date")},
     # Enrichment dimensions — the CIN taxonomy.
@@ -1002,7 +1049,9 @@ def _base_queryset(spec, scopes):
     if scope := spec.get("scope"):
         qs = qs.filter(enrichment__scope=scope)
     if cin := spec.get("cin"):
-        qs = qs.filter(primary_label=cin)
+        # Asked for by either name: a spec saved before the rename says
+        # "Civic Life", one saved after says "Community Life".
+        qs = qs.filter(primary_label__in=stored_cin_labels(cin))
     start, end = day_range(spec.get("from"), spec.get("to"))
     if start:
         qs = qs.filter(publish_date__gte=start)

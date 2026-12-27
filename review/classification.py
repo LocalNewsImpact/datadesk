@@ -288,6 +288,19 @@ V1_REJECTIONS = (
 )
 
 
+def shown_cin_names():
+    """{stored label: name shown} under the current CIN codebook.
+
+    The stored label is the model's class name and never changes; the
+    codebook decides what a reader is shown. V2 shows "Civic Life" as
+    "Community Life". Read from the most recently frozen CIN version and
+    never created here: a visual drawn on a fresh database shows stored
+    names rather than seeding a codebook as a side effect.
+    """
+    version = CodebookVersion.objects.filter(task=CIN).first()
+    return dict(version.display_names) if version else {}
+
+
 class CodebookVersion(models.Model):
     """A frozen codebook: what coders in a cohort were actually shown.
 
