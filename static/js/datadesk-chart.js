@@ -4643,7 +4643,6 @@
             (unreliable(f) ? tipRow("reliability", "margin too wide to shade") : "");
         }
         return tipHead(f.properties.name || f.id) +
-          tipRow("county FIPS", f.id) +
           // Every story that mentions a place in this county. The label
           // used to name the scope the shading was filtered to; there is
           // no filter now, so it says what it counts.
@@ -4662,7 +4661,6 @@
         tipRow("website", p.website) +
         tipRow("articles in March 2026", p["articles in March 2026"]) :
         tipHead(p.place || p.geoid) +
-        tipRow("FIPS", p.geoid) +
         tipRow("precision", p.level) +
         tipRow("stories", p.stories) +
         tipRow("publishers", p.publishers),
