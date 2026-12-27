@@ -11,6 +11,7 @@ import re
 from tests.test_a_table_is_a_pivot import CHART, _node
 
 JS = CHART.read_text()
+CSS = (CHART.parents[2] / "static" / "css" / "datadesk.css").read_text()
 
 #: Tableau's Color Blind 10 as published, in its own order.
 TABLEAU_COLOR_BLIND = [
@@ -58,19 +59,19 @@ class TestTheKey:
     def test_plot_draws_no_legend(self):
         assert "color: color ? { ...color, legend: false } : color," in JS
         assert "if (keyed) {" in JS
-        assert ": swatchLegend(color.domain, color.range));" in JS
+        assert "const key = swatchLegend(color.domain, color.range);" in JS
 
-    def test_a_standing_stack_lists_its_series_from_the_top(self):
+    def test_a_standing_stack_key_reads_down_its_columns(self):
         """The first series sits at the bottom of a standing stack, so the
-        key, read from the top, lists the top segment first."""
+        key lists it first and fills down its columns: the first column
+        reads Emergencies, Health, Education, Economic Development."""
         assert (
-            'const fromTop = kind === "bar" && !horizontal && series && '
+            'const standing = kind === "bar" && !horizontal && series && '
             "config.stacked !== false;" in JS
         )
-        assert (
-            "swatchLegend([...color.domain].reverse(), [...color.range].reverse())"
-            in JS
-        )
+        assert 'if (standing) key.className += " dd-key-by-column";' in JS
+        assert ".reverse()" not in JS.split("if (keyed) {")[1].split("}")[0]
+        assert ".dd-key.dd-key-by-column { display: block; columns: 12rem;" in CSS
 
     def test_one_item_per_category_in_order(self):
         """A key built in node with a stand-in document: one swatch and one

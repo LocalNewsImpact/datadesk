@@ -3145,6 +3145,10 @@ fieldset.swatches legend { font-size: var(--fs-sm); color: var(--text-2); margin
 .dd-key { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
   gap: 0.35rem 1.25rem; margin: 0 0 var(--s-3); font-size: var(--fs-xs); }
 .dd-key-item { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+/* A standing stack's key fills down its columns, not across its rows, so
+   each column reads up the bar from the bottom segment. */
+.dd-key.dd-key-by-column { display: block; columns: 12rem; column-gap: 1.25rem; }
+.dd-key-by-column .dd-key-item { break-inside: avoid; margin-bottom: 0.35rem; }
 .dd-key-swatch { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 3px; }
 .dd-key-label { color: var(--text-2); line-height: 1.25; overflow-wrap: anywhere; }
 
