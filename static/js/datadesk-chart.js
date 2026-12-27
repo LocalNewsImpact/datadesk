@@ -717,15 +717,16 @@
       marks,
     });
     el.appendChild(plot);
-    // The key reads as the bars do. A stack that stands up puts its first
-    // series at the bottom, so the key, read from the top, lists them from
-    // the top segment down; side by side, or laid sideways, the order runs
-    // the same way as the key.
+    // The key reads as the bars do. Side by side, or laid sideways, the
+    // order runs the same way as the key.
     if (keyed) {
-      const fromTop = kind === "bar" && !horizontal && series && config.stacked !== false;
-      el.prepend(fromTop
-        ? swatchLegend([...color.domain].reverse(), [...color.range].reverse())
-        : swatchLegend(color.domain, color.range));
+      // A standing stack's key reads down its columns from the bottom
+      // segment up: the first series sits at the bottom of every bar, so
+      // it heads the first column, and the stack is read column by column.
+      const standing = kind === "bar" && !horizontal && series && config.stacked !== false;
+      const key = swatchLegend(color.domain, color.range);
+      if (standing) key.className += " dd-key-by-column";
+      el.prepend(key);
     }
   }
 
