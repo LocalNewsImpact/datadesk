@@ -870,6 +870,18 @@ CHART_TYPES = (
                     "record."
                 ),
             ),
+            # AND SINCE, for a registry table with a date of record: those
+            # active that month plus every newsroom on the registry now.
+            Option(
+                "registry_since",
+                "And every newsroom since",
+                "toggle",
+                when="registry",
+                note=(
+                    "With As of: the newsrooms active that month, and every "
+                    "newsroom active since -- launched after it -- each once."
+                ),
+            ),
             # OFF BY DEFAULT. A table saved before this existed is flat, and
             # one of them has twelve rows; nesting it on deploy would have
             # redrawn somebody's published table under them. Unticked writes

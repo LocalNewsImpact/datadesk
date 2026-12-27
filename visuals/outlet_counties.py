@@ -41,12 +41,12 @@ def columns(when):
     return f"Collected in {when}", f"Not collected in {when}"
 
 
-def rows(as_of=None, state="MO"):
+def rows(as_of=None, state="MO", since=False):
     """One row per county of `state`, in name order, then "Other state" if any
     newsroom is located outside it, on the date of record `as_of` (empty: now).
     A county with no newsroom is a row with a 0: a news desert is a row, not a
     missing one. Raises ValueError for a date that is not one."""
-    drawn, when = _drawn(as_of)
+    drawn, when = _drawn(as_of, since)
     collected_col, not_collected_col = columns(when)
     counties = counties_in_state(state)
     ours = {fips for fips, _ in counties}
@@ -83,15 +83,26 @@ MEDIUM = "Medium"
 UNCRAWLED_MEDIUM = {"print": "print native", "replica": "print native"}
 
 
-def _drawn(as_of):
-    """(outlet, category, articles) for the date of record, and its label."""
-    period = as_of_period(as_of)
-    if period:
-        first, last, when = period
-        return outlets_on(first, last), when
-    return [
+def _drawn(as_of, since=False):
+    """(outlet, category, articles) for the date of record, and its label.
+
+    `since`: those of the date of record, and every outlet on the registry
+    now -- a newsroom active that month or newly active since. A report
+    counting March lists the papers that closed after it and the ones
+    launched after it, each once.
+    """
+    now = [
         (o, o.category, o.march_articles) for o in Outlet.objects.filter(on_map=True)
-    ], REGISTRY_MONTH
+    ]
+    period = as_of_period(as_of)
+    if not period:
+        return now, REGISTRY_MONTH
+    first, last, when = period
+    drawn = outlets_on(first, last)
+    if since:
+        there = {o.outlet_id for o, _, _ in drawn}
+        drawn += [(o, c, 0) for o, c, _ in now if o.outlet_id not in there]
+    return drawn, when
 
 
 def medium_of(outlet, category, sources):
@@ -109,13 +120,13 @@ def medium_of(outlet, category, sources):
     return UNCRAWLED_MEDIUM.get(category or outlet.category, "")
 
 
-def newsrooms(as_of=None):
+def newsrooms(as_of=None, since=False):
     """One row per newsroom on the date of record: who publishes it, where,
     and in what. Ordered by owner, then name, as the registry's owners page
     lists them."""
     from explorer.models import Source
 
-    drawn, _ = _drawn(as_of)
+    drawn, _ = _drawn(as_of, since)
     ids = [o.source_id for o, _, _ in drawn if o.source_id]
     sources = Source.objects.using("crawler").in_bulk(ids) if ids else {}
     out = [
