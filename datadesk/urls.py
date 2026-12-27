@@ -5,6 +5,7 @@ from django.urls import include, path
 
 from accounts import views as accounts_views
 from datadesk import status, views
+from review import suggestion_views
 
 urlpatterns = [
     # Public, and deliberately so: Google requires the page its consent
@@ -18,6 +19,9 @@ urlpatterns = [
         accounts_views.set_password,
         name="set_password",
     ),
+    # A reader's suggestion to a dataset's source list: public, reached from
+    # one page (review/suggestions.py, docs/PUBLIC_SUGGESTIONS.md).
+    path("suggest/<uuid:token>/", suggestion_views.suggest, name="suggest"),
     path("privacy/", views.privacy, name="privacy"),
     path("terms/", views.terms, name="terms"),
     path("", views.landing, name="landing"),

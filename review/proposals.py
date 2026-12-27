@@ -69,6 +69,11 @@ class ChangeProposal(models.Model):
     # person, absent from a scan -- a reviewer deciding on somebody else's
     # word needs to see the word.
     citation = models.TextField(blank=True, default="")
+    # A reader of a public suggestion form (review/suggestions.py) has no
+    # account to point at. They are named here instead, for the reviewer
+    # only: the address is never shown outside the queue.
+    submitter_name = models.CharField(max_length=200, blank=True, default="")
+    submitter_email = models.EmailField(blank=True, default="")
 
     state = models.CharField(max_length=20, choices=STATES, default=PENDING)
     decided_by = models.ForeignKey(

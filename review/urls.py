@@ -2,12 +2,17 @@
 
 from django.urls import path
 
-from review import views
+from review import suggestion_views, views
 
 app_name = "review"
 
 urlpatterns = [
     path("queue/", views.queue, name="queue"),
+    path(
+        "suggestion-forms/",
+        suggestion_views.suggestion_forms,
+        name="suggestion_forms",
+    ),
     path("counts/", views.nav_counts, name="nav_counts"),
     path("sent-back/", views.sent_back, name="sent_back"),
     path(

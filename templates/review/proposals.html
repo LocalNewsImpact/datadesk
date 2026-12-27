@@ -9,6 +9,8 @@
     <p class="notice">Publisher records with something missing, contradicted
     or unrecognised. Each row says what is wrong with it. Decide as you
     read; nothing is written until you submit.</p>
+    <p class="hint">Readers suggest newsrooms through
+    <a href="{% url 'review:suggestion_forms' %}">public suggestion links</a>.</p>
   </header>
 
   {% if receipt.refused_write %}

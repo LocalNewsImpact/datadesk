@@ -68,6 +68,7 @@ class ExportDefinition(models.Model):
 # The proposal queue lives in its own module; import it here so Django
 # discovers the model.
 from review.proposals import ChangeProposal  # noqa: E402,F401
+from review.suggestions import SuggestionForm, SuggestionReceipt  # noqa: E402,F401
 
 
 class PaywallDismissal(models.Model):

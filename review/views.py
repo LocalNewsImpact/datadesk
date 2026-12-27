@@ -939,7 +939,14 @@ def _proposal_groups(proposals):
                 "reported_by": (
                     (p.proposed_by.get_full_name() or p.proposed_by.email)
                     if p.proposed_by_id
-                    else ""
+                    else (
+                        (
+                            f"{p.submitter_name} <{p.submitter_email}>, "
+                            "on the public suggestion form"
+                        )
+                        if p.submitter_email
+                        else ""
+                    )
                 ),
                 "citation": p.citation,
                 "fields": [],

@@ -73,6 +73,12 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1")
 
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
+# Cloudflare Turnstile, for the public suggestion form (review/suggestions.py).
+# Unset, the form takes nothing: a public form with its check switched off
+# is a form with no check.
+TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "")
+TURNSTILE_SECRET_KEY = os.environ.get("TURNSTILE_SECRET_KEY", "")
+
 # Cloud Run terminates TLS at the edge and forwards plain HTTP to the
 # container, so request.is_secure() is False unless Django is told to
 # trust the forwarded protocol. Without this every absolute URL the app
