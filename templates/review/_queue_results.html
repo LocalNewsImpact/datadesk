@@ -165,7 +165,7 @@ marked on the way down.
         </td>
         <td data-label="What the article has">
           {% if article.primary_label %}
-          <span class="val">{{ article.primary_label }}</span>
+          <span class="val">{{ article.primary_label|cin_name }}</span>
           {% include "_confidence.html" with value=article.primary_label_confidence %}
           {% else %}<span class="none">no CIN label</span>{% endif %}
         </td>

@@ -151,7 +151,7 @@
         "Economic Development",
         "Environment and Planning",
         "Transportation Systems",
-        "Civic Life",
+        "Community Life",
         "Political life",
         "Civic information",
         "Sports",
@@ -163,11 +163,33 @@
     },
   };
 
+  // Names a taxonomy used to give a category. The CIN codebook V2 shows
+  // "Civic Life" as "Community Life"; the stored label is unchanged, and a
+  // snapshot taken before the rename still carries the old name.
+  const TAXONOMY_ALIASES = {
+    cin: { "Civic Life": "Community Life" },
+  };
+
   function taxonomy(name, t) {
     const spec = TAXONOMIES[name];
     if (!spec) return null;
     const dark = t.surface !== LIGHT.surface;
-    return { order: spec.order, colors: dark ? spec.dark : spec.light };
+    return { order: spec.order, colors: dark ? spec.dark : spec.light,
+             aliases: TAXONOMY_ALIASES[name] || {} };
+  }
+
+  // Rows with a taxonomy's old names replaced by the current ones, in the
+  // given columns, so an old snapshot reads and colours as a new one.
+  function renamedRows(rows, cols, taxa) {
+    if (!taxa || !Object.keys(taxa.aliases).length) return rows;
+    return rows.map((r) => {
+      let out = r;
+      for (const c of cols) {
+        const to = taxa.aliases[r[c]];
+        if (to) { if (out === r) out = { ...r }; out[c] = to; }
+      }
+      return out;
+    });
   }
 
   // Series caps per form: adjacent-comparison forms validated to 8;
@@ -445,6 +467,7 @@
     let domain = [], folded = false;
     let color;
     const taxa = series ? taxonomy(config.taxonomy, t) : null;
+    if (taxa) rows = renamedRows(rows, [series], taxa);
     if (taxa) {
       // Every category in the taxonomy's order, present in the data or
       // not, so the legend and the stack read the same on every chart.
@@ -694,7 +717,16 @@
       marks,
     });
     el.appendChild(plot);
-    if (keyed) el.prepend(swatchLegend(color.domain, color.range));
+    // The key reads as the bars do. A stack that stands up puts its first
+    // series at the bottom, so the key, read from the top, lists them from
+    // the top segment down; side by side, or laid sideways, the order runs
+    // the same way as the key.
+    if (keyed) {
+      const fromTop = kind === "bar" && !horizontal && series && config.stacked !== false;
+      el.prepend(fromTop
+        ? swatchLegend([...color.domain].reverse(), [...color.range].reverse())
+        : swatchLegend(color.domain, color.range));
+    }
   }
 
   // A key of colour swatches: one per category, in the chart's own order.
@@ -3539,6 +3571,7 @@
     // a CIN need the same colour in this chart as in every other, which is
     // the whole reason the option exists -- and the chord ignored it.
     const fixed = taxonomy(config.taxonomy, t);
+    rows = renamedRows(rows, [from, to], fixed);
     // What the chart is ABOUT, if the author said. Kept out of "Other"
     // and drawn in the accent hues, with everything else muted, so the
     // subject reads at a glance instead of being one of nine colours.
@@ -4965,6 +4998,6 @@
   // hues is a fact about these functions, not about the page.
   global.DatadeskChart = {
     render, mount, renderTable, viewsMoreData,
-    __test: { civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager, viewsMoreData },
+    __test: { renamedRows, taxonomy, civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager, viewsMoreData },
   };
 })(window);

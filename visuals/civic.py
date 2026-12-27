@@ -836,6 +836,9 @@ def stories_for(spec, scopes):
     base = _base_queryset(spec, scopes).exclude(
         candidate_link__source__canonical_name__in=NOT_LOCAL
     )
+    from review.classification import shown_cin_names
+
+    shown = shown_cin_names()
     rows = {}
     for sid, scope, level, geoid, lon, lat, label in base.values_list(
         "id",
@@ -855,7 +858,7 @@ def stories_for(spec, scopes):
                 geoid,
                 None if lon is None else float(lon),
                 None if lat is None else float(lat),
-                label,
+                shown.get(label) or label,
                 None,
             ],
         )
