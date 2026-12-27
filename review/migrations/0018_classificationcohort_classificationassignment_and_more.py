@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("review", "0017_boilerplate_keyed_on_its_text"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

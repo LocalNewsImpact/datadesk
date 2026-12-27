@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("review", "0008_changeproposal_submission_and_more"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

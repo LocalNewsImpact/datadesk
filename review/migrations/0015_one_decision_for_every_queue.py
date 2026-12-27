@@ -47,7 +47,6 @@ def put_them_back(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("review", "0014_worklist_count"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

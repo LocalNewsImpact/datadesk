@@ -54,6 +54,11 @@ class SuggestionForm(models.Model):
     referrer_url = models.URLField(max_length=500)
     daily_limit = models.PositiveIntegerField(default=50)
     per_address_daily_limit = models.PositiveIntegerField(default=5)
+    # What the reader is told, set per link: a report's form is titled for
+    # the report. Empty: the defaults below, named for the dataset.
+    headline = models.CharField(max_length=200, blank=True, default="")
+    intro = models.TextField(blank=True, default="")
+    thanks = models.TextField(blank=True, default="")
     active = models.BooleanField(default=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
@@ -65,6 +70,30 @@ class SuggestionForm(models.Model):
 
     def __str__(self):
         return f"{self.dataset} from {self.referrer_url}"
+
+
+#: The wording a link shows when it sets none of its own.
+DEFAULT_HEADLINE = "Suggest a newsroom for {dataset}"
+DEFAULT_INTRO = (
+    "Tell us about a local newsroom missing from the list, or one we have "
+    "wrong. Give its website; we match it to the list ourselves."
+)
+DEFAULT_THANKS = (
+    "Thank you. A reviewer reads every suggestion and may write to you at "
+    "the address you gave. Nothing changes in the list until they have "
+    "checked it."
+)
+#: The wording fields, as the manage page posts them.
+WORDING = ("headline", "intro", "thanks")
+
+
+def wording(form, dataset_label):
+    """{headline, intro, thanks} for a link: its own, or the defaults."""
+    return {
+        "headline": form.headline or DEFAULT_HEADLINE.format(dataset=dataset_label),
+        "intro": form.intro or DEFAULT_INTRO,
+        "thanks": form.thanks or DEFAULT_THANKS,
+    }
 
 
 class SuggestionReceipt(models.Model):

@@ -4,7 +4,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("review", "0007_changeproposal_citation_changeproposal_proposed_by"),
     ]

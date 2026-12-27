@@ -1014,8 +1014,11 @@ def round_consensus(for_round):
         .order_by("decided_at", "id")
     ):
         by_story.setdefault(answer.article_id, []).append(answer)
-    results, counts = {}, dict.fromkeys(
-        ("answered", "agreed", "split", "third", "waiting", "consensus", "none"), 0
+    results, counts = (
+        {},
+        dict.fromkeys(
+            ("answered", "agreed", "split", "third", "waiting", "consensus", "none"), 0
+        ),
     )
     for article_id, answers in by_story.items():
         if len(answers) < 2:

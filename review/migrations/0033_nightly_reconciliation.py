@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("review", "0032_geography_guide_v2"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

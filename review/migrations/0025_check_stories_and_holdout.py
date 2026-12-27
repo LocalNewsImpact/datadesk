@@ -8,7 +8,6 @@ import review.classification
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("review", "0024_gate_results"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

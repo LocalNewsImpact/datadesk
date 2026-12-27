@@ -33,9 +33,11 @@ def _dataset_label(slug):
 
 
 def _page(request, form, status=200, **context):
+    label = _dataset_label(form.dataset)
     context = {
         "form": form,
-        "dataset_label": _dataset_label(form.dataset),
+        "dataset_label": label,
+        "words": s.wording(form, label),
         "site_key": s.settings.TURNSTILE_SITE_KEY,
         "configured": s.turnstile_configured(),
         "media": MEDIA,
@@ -92,7 +94,9 @@ def suggest(request, token):
 
     if request.method != "POST":
         if not s.referred(form, request.META.get("HTTP_REFERER", "")):
-            return _page(request, form, status=403, refused=True)
+            # The form is shown, so a reader sees what it asks, and cannot be
+            # sent from here: it points them at the page it is sent from.
+            return _page(request, form, status=403, refused=True, values={})
         return _page(request, form, ticket=s.ticket(form), values={})
 
     post = request.POST
@@ -145,6 +149,16 @@ def suggest(request, token):
     return _page(request, form, sent=True)
 
 
+def _posted_wording(post, errors):
+    """{headline, intro, thanks} as posted; empty keeps the default."""
+    words = {f: (post.get(f) or "").strip() for f in s.WORDING}
+    if len(words["headline"]) > 200:
+        errors.append("Keep the headline under 200 characters.")
+    if any(len(words[f]) > s.MAX_TEXT for f in ("intro", "thanks")):
+        errors.append(f"Keep the introduction and thanks under {s.MAX_TEXT}.")
+    return words
+
+
 @requires(WRITE)
 def suggestion_forms(request):
     """Make, list and switch off the links a dataset's readers suggest through."""
@@ -174,21 +188,49 @@ def suggestion_forms(request):
                         errors.append("A limit is a whole number above 0.")
                     else:
                         limits[name] = int(raw)
+            words = _posted_wording(request.POST, errors)
             if not errors:
                 made = s.SuggestionForm.objects.create(
                     dataset=slug,
                     referrer_url=referrer,
                     created_by=request.user,
                     **limits,
+                    **words,
                 )
                 AuditLogEntry.objects.create(
                     actor=request.user,
                     action="suggestion_form:create",
                     target_table="review_suggestionform",
                     target_ids=[str(made.uuid)],
-                    after={"dataset": slug, "referrer_url": referrer, **limits},
+                    after={
+                        "dataset": slug,
+                        "referrer_url": referrer,
+                        **limits,
+                        **words,
+                    },
                     reason="public suggestion link",
                 )
+                return redirect("review:suggestion_forms")
+        elif action == "wording":
+            form = s.SuggestionForm.objects.filter(
+                uuid=request.POST.get("uuid"), dataset__in=slugs
+            ).first()
+            words = _posted_wording(request.POST, errors)
+            if form is not None and not errors:
+                before = {f: getattr(form, f) for f in s.WORDING}
+                for f, v in words.items():
+                    setattr(form, f, v)
+                form.save(update_fields=list(s.WORDING))
+                AuditLogEntry.objects.create(
+                    actor=request.user,
+                    action="suggestion_form:wording",
+                    target_table="review_suggestionform",
+                    target_ids=[str(form.uuid)],
+                    before=before,
+                    after=words,
+                    reason="public suggestion link",
+                )
+            if not errors:
                 return redirect("review:suggestion_forms")
         elif action in ("activate", "deactivate"):
             form = s.SuggestionForm.objects.filter(
@@ -219,6 +261,11 @@ def suggestion_forms(request):
             "errors": errors,
             "configured": s.turnstile_configured(),
             "base": request.build_absolute_uri("/")[:-1],
+            "defaults": {
+                "headline": s.DEFAULT_HEADLINE,
+                "intro": s.DEFAULT_INTRO,
+                "thanks": s.DEFAULT_THANKS,
+            },
         },
         status=400 if errors else 200,
     )

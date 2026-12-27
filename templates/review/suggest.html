@@ -4,26 +4,27 @@
 The public suggestion form (review/suggestions.py). Opened from one page,
 or framed by it; no navigation, because a reader has nowhere else here to go.
 {% endcomment %}
-{% block title %}Suggest a newsroom — {{ dataset_label }}{% endblock %}
+{% block title %}{{ words.headline }}{% endblock %}
 
 {% block content %}
 <section class="card suggest">
-  <h1>Suggest a newsroom for {{ dataset_label }}</h1>
+  <h1>{{ words.headline }}</h1>
 
-  {% if refused %}
-    <p class="notice">Open this form from the page that links to it.</p>
-  {% elif not configured %}
-    <p class="notice">This form is not taking suggestions yet.</p>
-  {% elif sent %}
-    <p class="notice">Thank you. A reviewer reads every suggestion and may
-    write to you at the address you gave. Nothing changes in the list until
-    they have checked it.</p>
+  {% if sent %}
+    <div class="notice">{{ words.thanks|linebreaks }}</div>
   {% else %}
-    <p>Tell us about a local newsroom missing from the list, or one we have
-    wrong. Give its website; we match it to the list ourselves.</p>
+    {{ words.intro|linebreaks }}
+    {% if refused %}
+      <p class="notice">This form is sent from
+      <a href="{{ form.referrer_url }}" target="_top">{{ form.referrer_url }}</a>.
+      Open it there to send a suggestion.</p>
+    {% elif not configured %}
+      <p class="notice">This form is not taking suggestions yet.</p>
+    {% endif %}
     {% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
 
     <form method="post">
+      <fieldset{% if refused or not configured %} disabled{% endif %} style="border:0;padding:0;margin:0">
       <input type="hidden" name="ticket" value="{{ ticket }}">
       {# No person sees this field; a script filling every box does. #}
       <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
@@ -61,12 +62,13 @@ or framed by it; no navigation, because a reader has nowhere else here to go.
       <p class="hint">Your name and email are seen only by the reviewers, to ask
       a follow-up question. They are never published.</p>
 
-      <div class="cf-turnstile" data-sitekey="{{ site_key }}"></div>
+      {% if not refused and configured %}<div class="cf-turnstile" data-sitekey="{{ site_key }}"></div>{% endif %}
       <div class="action-bar">
         <button type="submit" class="primary">Send the suggestion</button>
       </div>
+      </fieldset>
     </form>
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    {% if not refused and configured %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
   {% endif %}
 </section>
 <script src="{% static 'js/datadesk-embed-height.js' %}"></script>

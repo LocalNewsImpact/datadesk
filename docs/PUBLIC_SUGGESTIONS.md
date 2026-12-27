@@ -10,6 +10,17 @@ records → *Public suggestion links*, `/review/suggestion-forms/`). Anyone who
 may write the dataset can make a link or switch one off. Making, switching on
 and switching off are audited (`suggestion_form:*`).
 
+## What the reader sees
+
+Each link sets its own **headline**, **introduction** and **thanks** (Wording,
+on the manage page; changes are audited as `suggestion_form:wording`). Left
+empty, each is the default: "Suggest a newsroom for {dataset}", a two-line
+introduction, and a thank-you saying a reviewer reads every suggestion.
+
+Opened from anywhere but its page, the form is still shown, greyed out, with
+a link to the page it is sent from, so a reader who was sent the address sees
+what it asks and where to go. It cannot be sent from there.
+
 ## Where a suggestion goes
 
 The public form writes nothing to `sources`. A submission becomes

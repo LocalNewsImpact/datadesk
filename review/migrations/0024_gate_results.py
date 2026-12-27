@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("review", "0023_v1_stories_and_round_draws"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

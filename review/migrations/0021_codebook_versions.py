@@ -39,7 +39,6 @@ def name_the_codebook_everything_so_far_was_coded_under(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("review", "0020_the_nightly_reconciliation_has_an_actor"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
