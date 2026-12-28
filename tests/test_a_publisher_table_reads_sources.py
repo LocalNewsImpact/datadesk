@@ -134,3 +134,26 @@ def test_a_registry_visual_can_ask_for_a_month_and_since(editor, typed):
     refresh_snapshot(visual, editor)
     names = {r[PUBLISHER] for r in visual.snapshots.get().data}
     assert {"Barry County Advertiser", "StoneCounty.news"} <= names
+
+
+def test_the_url_is_a_link_the_table_can_draw(typed):
+    import re
+
+    from visuals.outlet_counties import site_link
+
+    # The cell form static/js/datadesk-chart.js draws as a link (CELL_LINK).
+    cell_link = re.compile(r"^\[([^\]]+)\]\((https?://[^\s)]+)\)$")
+    assert site_link("columbiamissourian.com") == (
+        "[columbiamissourian.com](https://columbiamissourian.com)"
+    )
+    assert site_link("https://kbia.org/") == "[kbia.org](https://kbia.org/)"
+    assert site_link("") == "" and site_link(None) == ""
+    from visuals.models import Outlet
+
+    Outlet.objects.filter(name="Columbia Missourian").update(
+        host="columbiamissourian.com"
+    )
+    rows = _by_name(newsrooms())
+    assert cell_link.match(rows["Columbia Missourian"][URL])
+    for row in rows.values():
+        assert not row[URL] or cell_link.match(row[URL]), row[URL]

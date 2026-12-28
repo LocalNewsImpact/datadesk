@@ -120,6 +120,19 @@ def medium_of(outlet, category, sources):
     return UNCRAWLED_MEDIUM.get(category or outlet.category, "")
 
 
+def site_link(host):
+    """A newsroom's address as the table draws a link: `[host](https://host)`,
+    the cell form static/js/datadesk-chart.js reads (CELL_LINK). A reader
+    sees, sorts and filters on the host; a click opens the site. The registry
+    stores a bare host, which the table drew as text nobody could follow."""
+    host = (host or "").strip()
+    if not host:
+        return ""
+    href = host if host.startswith(("http://", "https://")) else f"https://{host}"
+    text = host.split("://", 1)[-1].rstrip("/")
+    return f"[{text}]({href})"
+
+
 def newsrooms(as_of=None, since=False):
     """One row per newsroom on the date of record: who publishes it, where,
     and in what. Ordered by owner, then name, as the registry's owners page
@@ -133,7 +146,7 @@ def newsrooms(as_of=None, since=False):
         {
             PUBLISHER: o.name,
             OWNER: o.owner or "",
-            URL: o.host or "",
+            URL: site_link(o.host),
             ADDRESS: o.address or "",
             COUNTY: o.county or "",
             MEDIUM: medium_of(o, category, sources),
