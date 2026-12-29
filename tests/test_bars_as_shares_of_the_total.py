@@ -83,3 +83,13 @@ class TestTheCategoryAxis:
             "y: { label: config.ylabel || (horizontal ? null : undefined),"
             in CHART.read_text()
         )
+
+    def test_sideways_shares_name_their_axis_under_its_middle(self):
+        """Plot set the name at the right-hand end of the axis, under the
+        last tick. Five charts read side by side want it centred."""
+        from tests.chart_runtime import CHART
+
+        assert (
+            '...(shares && horizontal ? { labelAnchor: "center" } : {}),'
+            in CHART.read_text()
+        )

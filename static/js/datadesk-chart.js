@@ -745,7 +745,12 @@
       color: color ? { ...color, legend: false } : color,
       // The value axis carries the percent formatting: x when the bars
       // run horizontally, y when they stand up.
+      //
+      // Under sideways bars read as shares, the axis is named beneath its
+      // middle. Plot put the name at the right-hand end, under the last
+      // tick, where "Share of local stories" read as a note on "40".
       x: { ...xScale, ...(percentAxis && horizontal ? { percent: true } : {}),
+           ...(shares && horizontal ? { labelAnchor: "center" } : {}),
            ...(valueDomain && horizontal ? { domain: valueDomain } : {}) },
       // Laid sideways, the vertical axis is the categories, and they name
       // themselves: left to Plot it was titled with the column's own name,
