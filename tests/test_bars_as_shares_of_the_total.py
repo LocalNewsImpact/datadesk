@@ -70,3 +70,16 @@ class TestTheOptions:
 
     def test_shares_are_off_unless_asked_for(self):
         assert "shares" not in config_from_form({"kind": "bar", "x": "need", "y": "n"})
+
+
+class TestTheCategoryAxis:
+    def test_sideways_the_categories_are_not_titled_with_the_column(self):
+        """Laid sideways the vertical axis lists the categories, which name
+        themselves. Plot titled it with the column: "CIN (primary)" up the
+        side of the ten needs. A label somebody wrote still shows."""
+        from tests.chart_runtime import CHART
+
+        assert (
+            "y: { label: config.ylabel || (horizontal ? null : undefined),"
+            in CHART.read_text()
+        )

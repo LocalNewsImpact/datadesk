@@ -747,7 +747,12 @@
       // run horizontally, y when they stand up.
       x: { ...xScale, ...(percentAxis && horizontal ? { percent: true } : {}),
            ...(valueDomain && horizontal ? { domain: valueDomain } : {}) },
-      y: { label: config.ylabel || undefined, tickSize: 0, grid: false,
+      // Laid sideways, the vertical axis is the categories, and they name
+      // themselves: left to Plot it was titled with the column's own name,
+      // "CIN (primary)" up the side of a list of the ten needs. A label
+      // somebody wrote still shows.
+      y: { label: config.ylabel || (horizontal ? null : undefined),
+           tickSize: 0, grid: false,
            ...(percentAxis && !horizontal ? { percent: true } : {}),
            ...(yDomain ? { domain: yDomain } : {}),
            ...(valueDomain && !horizontal ? { domain: valueDomain } : {}) },
