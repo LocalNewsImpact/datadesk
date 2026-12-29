@@ -2651,6 +2651,13 @@ def _publisher_fingerprint():
     with extraction paused nothing else would move it for the full seven
     days. The owner corrections of the day before were invisible to every
     owner-grouped visual the same way.
+
+    AND THE TWO FIELDS A NEWSROOM'S KIND IS READ FROM (`NEWSROOM_TYPE`): the
+    source's type and its frequency. On 2026-12-29 The Maryville Daily Forum
+    was corrected from weekly to daily, and a refresh of the chart of CIN
+    categories by newsroom type answered "same data": the stamp had not
+    moved, so the counts taken before the correction were served, with the
+    paper's 98 March stories still under "Print (less than daily)".
     """
     from django.db import connections
 
@@ -2663,7 +2670,9 @@ def _publisher_fingerprint():
                        || ':' || coalesce(city, '')
                        || ':' || coalesce(owner, '')
                        || ':' || coalesce(operator, '')
-                       || ':' || coalesce(metadata::jsonb ->> 'state', ''),
+                       || ':' || coalesce(metadata::jsonb ->> 'state', '')
+                       || ':' || coalesce(type, '')
+                       || ':' || coalesce(metadata::jsonb ->> 'frequency', ''),
                     '|' ORDER BY id))
                 FROM sources
                 """)

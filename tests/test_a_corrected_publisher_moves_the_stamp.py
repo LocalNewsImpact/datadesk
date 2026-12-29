@@ -159,3 +159,32 @@ class TestItIsNotWorthA500:
             value = corpus._publisher_fingerprint()
         assert value
         assert isinstance(value, str)
+
+
+class TestANewsroomsKindMovesIt:
+    """A newsroom's kind is read from the source's type and frequency. A
+    weekly corrected to a daily left a by-newsroom-type chart on its old
+    counts, because neither field was in the fingerprint."""
+
+    def test_correcting_a_frequency_changes_it(self, crawler_schema):
+        from explorer.models import Source
+
+        _a_source(crawler_schema, "s-forum", "Nodaway")
+        Source.objects.using("crawler").filter(id="s-forum").update(
+            meta={"frequency": "weekly"}
+        )
+        before = _version()
+        Source.objects.using("crawler").filter(id="s-forum").update(
+            meta={"frequency": "daily"}
+        )
+        assert _version() != before
+
+    def test_correcting_a_type_changes_it(self, crawler_schema):
+        from explorer.models import Source
+
+        _a_source(crawler_schema, "s-kind", "Adair")
+        before = _version()
+        Source.objects.using("crawler").filter(id="s-kind").update(
+            type="video_broadcast"
+        )
+        assert _version() != before
