@@ -52,6 +52,9 @@ class SuggestionForm(models.Model):
     dataset = models.CharField(max_length=100)
     # The one page the form is reached from and framed by.
     referrer_url = models.URLField(max_length=500)
+    # A link printed in a PDF or scanned from a QR code arrives with no
+    # Referer. Such a link opens directly; every other check still applies.
+    direct_visits = models.BooleanField(default=False)
     daily_limit = models.PositiveIntegerField(default=50)
     per_address_daily_limit = models.PositiveIntegerField(default=5)
     # What the reader is told, set per link: a report's form is titled for

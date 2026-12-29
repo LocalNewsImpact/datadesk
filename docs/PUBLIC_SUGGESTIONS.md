@@ -48,6 +48,10 @@ Each check turns away a different kind of traffic, and none is enough alone.
    send it, link or frame with `referrerpolicy="no-referrer-when-downgrade"`.
    The response's `Content-Security-Policy: frame-ancestors <page>` lets only
    that page frame the form.
+   A link printed in a PDF or scanned from a QR code arrives with no Referer.
+   A link marked **Opens directly** (`direct_visits`, set when the link is
+   made or switched on its row, audited) skips this check for page views;
+   checks 2 to 5 and the frame-ancestors header still apply.
 2. **A signed ticket** from that page view, which a post must carry back,
    no sooner than 3 seconds and no later than 2 hours after. It is also what
    stands in for the CSRF cookie, which a browser does not send to a form

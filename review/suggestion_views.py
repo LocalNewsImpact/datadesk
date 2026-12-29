@@ -93,7 +93,9 @@ def suggest(request, token):
         raise Http404
 
     if request.method != "POST":
-        if not s.referred(form, request.META.get("HTTP_REFERER", "")):
+        if not form.direct_visits and not s.referred(
+            form, request.META.get("HTTP_REFERER", "")
+        ):
             # The form is shown, so a reader sees what it asks, and cannot be
             # sent from here: it points them at the page it is sent from.
             return _page(request, form, status=403, refused=True, values={})
@@ -189,10 +191,12 @@ def suggestion_forms(request):
                     else:
                         limits[name] = int(raw)
             words = _posted_wording(request.POST, errors)
+            direct = bool(request.POST.get("direct_visits"))
             if not errors:
                 made = s.SuggestionForm.objects.create(
                     dataset=slug,
                     referrer_url=referrer,
+                    direct_visits=direct,
                     created_by=request.user,
                     **limits,
                     **words,
@@ -205,6 +209,7 @@ def suggestion_forms(request):
                     after={
                         "dataset": slug,
                         "referrer_url": referrer,
+                        "direct_visits": direct,
                         **limits,
                         **words,
                     },
@@ -232,6 +237,24 @@ def suggestion_forms(request):
                 )
             if not errors:
                 return redirect("review:suggestion_forms")
+        elif action in ("direct_on", "direct_off"):
+            form = s.SuggestionForm.objects.filter(
+                uuid=request.POST.get("uuid"), dataset__in=slugs
+            ).first()
+            if form is not None:
+                before = form.direct_visits
+                form.direct_visits = action == "direct_on"
+                form.save(update_fields=["direct_visits"])
+                AuditLogEntry.objects.create(
+                    actor=request.user,
+                    action="suggestion_form:direct_visits",
+                    target_table="review_suggestionform",
+                    target_ids=[str(form.uuid)],
+                    before={"direct_visits": before},
+                    after={"direct_visits": form.direct_visits},
+                    reason="public suggestion link",
+                )
+            return redirect("review:suggestion_forms")
         elif action in ("activate", "deactivate"):
             form = s.SuggestionForm.objects.filter(
                 uuid=request.POST.get("uuid"), dataset__in=slugs
