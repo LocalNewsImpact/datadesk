@@ -61,6 +61,7 @@ _STRING_KEYS = (
     "label",
     "sort",
     "stack",
+    "axis_max",
     "xlabel",
     "ylabel",
     "subtitle",
@@ -130,6 +131,7 @@ _STRING_KEYS = (
 )
 _BOOL_KEYS = (
     "horizontal",
+    "shares",
     "stacked",
     "geo_fit",
     "locator_labels",

@@ -192,6 +192,26 @@
     });
   }
 
+  // A bar chart's bars as shares of their total. The count stays on the
+  // row, so the hover can say both; the share goes in a column of its own
+  // so nothing downstream mistakes a fraction for a count.
+  const SHARE = "Share";
+  function sharesOfTotal(rows, valueColumn) {
+    let total = 0;
+    for (const r of rows) total += +r[valueColumn] || 0;
+    return rows.map((r) => ({
+      ...r, [SHARE]: total ? (+r[valueColumn] || 0) / total : 0 }));
+  }
+
+  // Categories in a taxonomy's order, so five charts of the ten needs list
+  // them in the same places. A value the taxonomy does not hold keeps its
+  // place after the ones it does.
+  function taxonomyOrder(values, taxa) {
+    if (!taxa) return values;
+    const known = taxa.order.filter((v) => values.includes(v));
+    return known.concat(values.filter((v) => !taxa.order.includes(v)));
+  }
+
   // Series caps per form: adjacent-comparison forms validated to 8;
   // all-pairs forms (scatter, categorical map points) to 3.
   const CAP_ADJACENT = 8;
@@ -468,6 +488,15 @@
     let color;
     const taxa = series ? taxonomy(config.taxonomy, t) : null;
     if (taxa) rows = renamedRows(rows, [series], taxa);
+    // With no series a bar chart's taxonomy is its categories': the bars
+    // take its names and, unless ordered by value, its order.
+    const barTaxa = kind === "bar" && !series ? taxonomy(config.taxonomy, t) : null;
+    if (barTaxa) rows = renamedRows(rows, [x], barTaxa);
+    // Shares of the total are a bar chart's with no series; a stack has
+    // "percent", which is a share of each column instead.
+    const shares = kind === "bar" && !series && config.shares === true;
+    if (shares) rows = sharesOfTotal(rows, y);
+    const value = shares ? SHARE : y;
     if (taxa) {
       // Every category in the taxonomy's order, present in the data or
       // not, so the legend and the stack read the same on every chart.
@@ -519,8 +548,10 @@
           ? { inset: 0, stroke: t.surface, strokeWidth: 0.5 }
           : { inset: 0, stroke: "#5c5c58", strokeWidth: 1 };
       const enc = horizontal
-        ? { y: x, x: y, fill: series || stroke1, ...divider }
-        : { x, y, fill: series || stroke1, sort, ...divider };
+        ? { y: x, x: value, fill: series || stroke1, ...divider }
+        : { x, y: value, fill: series || stroke1, sort, ...divider };
+      // The hover names the count the share was worked out from.
+      if (shares) enc.channels = { [y]: y };
       // Plot stacks each column in that column's own row order, so the
       // segments would sit in a different sequence per category. Pinning
       // the order to the colour domain makes the stack readable across
@@ -554,6 +585,15 @@
       // line saying what the share is a share of appeared beside the
       // fraction it replaces rather than instead of it.
       marks.push((horizontal ? Plot.barX : Plot.barY)(rows, { ...common, ...enc, rx: 2 }));
+      // A share is read off the bar, not the axis: in print there is no
+      // hover, and a bar of 2% and one of 3% look the same against a grid.
+      if (shares) {
+        const text = (r) => `${(100 * r[SHARE]).toFixed(1)}%`;
+        marks.push(Plot.text(rows, horizontal
+          ? { y: x, x: SHARE, text, dx: 4, textAnchor: "start", fill: t.ink }
+          : { x, y: SHARE, text, dy: -7, fill: t.ink }));
+        if (horizontal) marginRight = 48;
+      }
       marks.push(horizontal ? Plot.ruleX([0], { stroke: t.boundary }) : Plot.ruleY([0], { stroke: t.boundary }));
     } else if (kind === "line" || kind === "area") {
       const enc = { x, y, ...common };
@@ -592,6 +632,15 @@
     }
 
     const percentStack = kind === "bar" && config.stack === "percent" && series;
+    // Either way the value axis counts in percent.
+    const percentAxis = percentStack || shares;
+    // Charts meant to be read against each other need one value axis, and
+    // each would otherwise end at its own largest bar. Given as the axis
+    // reads: a percent for shares, a count otherwise. A stack of shares
+    // always ends at 100%.
+    const axisMax = kind === "bar" && !percentStack ? parseFloat(config.axis_max) : NaN;
+    // A percent axis is already in percent, so the number goes in as given.
+    const valueDomain = axisMax > 0 ? [0, axisMax] : null;
     let xScale = { label: config.xlabel || undefined, tickSize: 0 };
     let yDomain;
     let fxDomain;
@@ -611,8 +660,9 @@
       // chose the axis read `horizontal ? x : x`, which is the same
       // answer twice.
       const grouped = !!series && config.stacked === false;
-      const order = [];
+      let order = [];
       for (const r of rows) if (!order.includes(r[x])) order.push(r[x]);
+      if (config.sort !== "y") order = taxonomyOrder(order, barTaxa);
       if (config.sort === "y") {
         // A percent stack is all 100% wide, so "by value" means by the
         // category's total — otherwise the ordering says nothing. The
@@ -685,6 +735,8 @@
     const plot = Plot.plot({
       width,
       height,
+      // Room above a standing bar for the share written over it.
+      ...(shares && !horizontal ? { marginTop: 30 } : {}),
       marginLeft,
       marginRight,
       marginBottom,
@@ -693,10 +745,12 @@
       color: color ? { ...color, legend: false } : color,
       // The value axis carries the percent formatting: x when the bars
       // run horizontally, y when they stand up.
-      x: { ...xScale, ...(percentStack && horizontal ? { percent: true } : {}) },
+      x: { ...xScale, ...(percentAxis && horizontal ? { percent: true } : {}),
+           ...(valueDomain && horizontal ? { domain: valueDomain } : {}) },
       y: { label: config.ylabel || undefined, tickSize: 0, grid: false,
-           ...(percentStack && !horizontal ? { percent: true } : {}),
-           ...(yDomain ? { domain: yDomain } : {}) },
+           ...(percentAxis && !horizontal ? { percent: true } : {}),
+           ...(yDomain ? { domain: yDomain } : {}),
+           ...(valueDomain && !horizontal ? { domain: valueDomain } : {}) },
       // The facet axes, which only a group of bars uses. Without a domain
       // here the ordering computed above reached nothing, and the label
       // somebody wrote for the category stayed on an axis now showing the
@@ -4999,6 +5053,6 @@
   // hues is a fact about these functions, not about the page.
   global.DatadeskChart = {
     render, mount, renderTable, viewsMoreData,
-    __test: { renamedRows, taxonomy, civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager, viewsMoreData },
+    __test: { renamedRows, taxonomy, sharesOfTotal, taxonomyOrder, civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager, viewsMoreData },
   };
 })(window);

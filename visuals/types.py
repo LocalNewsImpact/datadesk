@@ -275,6 +275,24 @@ CHART_TYPES = (
             _TAXONOMY,
             Option("horizontal", "Lay the bars sideways", "toggle"),
             Option(
+                "shares",
+                "Show each bar as its share of the total",
+                "toggle",
+                note=(
+                    "For a chart with no series: the bars add up to 100%. "
+                    "A stack has its own setting, below."
+                ),
+            ),
+            Option(
+                "axis_max",
+                "End the value axis at",
+                "text",
+                note=(
+                    "A number, as the axis reads: 40 for 40%. Charts meant to "
+                    "be compared need the same axis."
+                ),
+            ),
+            Option(
                 "stacked",
                 "Stack the series",
                 "toggle",
