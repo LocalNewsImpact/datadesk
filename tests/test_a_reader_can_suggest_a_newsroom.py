@@ -275,3 +275,60 @@ def test_an_editor_sets_a_links_wording(crawler_schema, editor):
     assert (made.headline, made.intro) == (HEADLINE, "")
     entry = AuditLogEntry.objects.get(action="suggestion_form:wording")
     assert entry.after["headline"] == HEADLINE and entry.before["headline"] == ""
+
+
+@override_settings(**KEYS)
+def test_a_link_that_opens_directly_needs_no_referring_page(form):
+    """A PDF link or a QR code sends no Referer; the other checks still hold."""
+    form.direct_visits = True
+    form.save()
+    client = Client()
+    page = client.get(_url(form))
+    assert page.status_code == 200
+    assert "<fieldset disabled" not in page.content.decode()
+    assert page["Content-Security-Policy"] == f"frame-ancestors {PAGE}"
+    data = {
+        "ticket": page.context["ticket"],
+        "host": "stonecounty.news",
+        "canonical_name": "StoneCounty.news",
+        "submitter_name": "A Reader",
+        "submitter_email": "reader@example.org",
+        "citation": "https://stonecounty.news/about",
+    }
+    refused = client.post(_url(form), data, REMOTE_ADDR="10.0.0.1")
+    assert "did not pass" in refused.content.decode()
+    sent = client.post(
+        _url(form), {**data, "cf-turnstile-response": "ok"}, REMOTE_ADDR="10.0.0.1"
+    )
+    assert sent.context["sent"]
+    assert client.post(_url(form), {**data, "ticket": ""}).status_code == 400
+
+
+def test_an_editor_lets_a_link_open_directly(crawler_schema, editor):
+    from audit.models import AuditLogEntry
+
+    Dataset.objects.using("crawler").create(
+        id="d-mo", slug="missouri", label="Missouri"
+    )
+    client = Client()
+    client.force_login(editor)
+    client.post(
+        "/review/suggestion-forms/",
+        {
+            "action": "create",
+            "dataset": "missouri",
+            "referrer_url": PAGE,
+            "direct_visits": "1",
+        },
+    )
+    made = SuggestionForm.objects.get()
+    assert made.direct_visits
+    for action, expected in (("direct_off", False), ("direct_on", True)):
+        r = client.post(
+            "/review/suggestion-forms/", {"action": action, "uuid": str(made.uuid)}
+        )
+        assert r.status_code == 302
+        made.refresh_from_db()
+        assert made.direct_visits is expected
+    entries = AuditLogEntry.objects.filter(action="suggestion_form:direct_visits")
+    assert sorted(e.after["direct_visits"] for e in entries) == [False, True]

@@ -5,7 +5,8 @@
 <section class="card card-wide">
   <h1>Public suggestion links</h1>
   <p class="notice">Each link is a form for one dataset, opened only from the
-  page you name and framed only by it. What a reader sends goes to
+  page you name and framed only by it. A link that goes in print (a PDF, a QR
+  code) arrives from no page: mark it "Opens directly". What a reader sends goes to
   <a href="{% url 'review:proposals' %}">Publisher records to review</a> as a
   proposal; nothing is written until a reviewer accepts it.
   (docs/PUBLIC_SUGGESTIONS.md)</p>
@@ -24,6 +25,7 @@
         {% for d in datasets %}<option value="{{ d.slug }}">{{ d.label }}</option>{% endfor %}
       </select></label>
     <label>Reached from <input type="url" name="referrer_url" required placeholder="https://example.org/report/" size="40"></label>
+    <label><input type="checkbox" name="direct_visits" value="1"> Opens directly (print, QR code)</label>
     <label>A day <input type="number" name="daily_limit" min="1" placeholder="50" style="width:5rem"></label>
     <label>A day per person <input type="number" name="per_address_daily_limit" min="1" placeholder="5" style="width:5rem"></label>
     <label class="stacked">Headline <input type="text" name="headline" maxlength="200" size="60" placeholder="{{ defaults.headline }}"></label>
@@ -51,7 +53,18 @@
               <button name="action" value="wording">Save the wording</button>
             </form>
           </details></td>
-        <td><a href="{{ f.referrer_url }}">{{ f.referrer_url }}</a></td>
+        <td><a href="{{ f.referrer_url }}">{{ f.referrer_url }}</a>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="uuid" value="{{ f.uuid }}">
+            {% if f.direct_visits %}
+              <span class="hint">and directly (print, QR code)</span>
+              <button name="action" value="direct_off">Only from this page</button>
+            {% else %}
+              <span class="hint">only from this page</span>
+              <button name="action" value="direct_on">Also open directly</button>
+            {% endif %}
+          </form></td>
         <td><code>{{ base }}{% url 'suggest' f.uuid %}</code><br>
           <span class="hint">embed: <code>&lt;iframe src="{{ base }}{% url 'suggest' f.uuid %}" referrerpolicy="no-referrer-when-downgrade" width="100%" height="900"&gt;&lt;/iframe&gt;</code></span></td>
         <td>{{ f.daily_limit }} a day, {{ f.per_address_daily_limit }} per person</td>
