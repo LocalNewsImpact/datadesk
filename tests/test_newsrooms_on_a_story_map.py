@@ -432,3 +432,103 @@ class TestTheRenderer:
         assert 'config[`colour_${c.replace(/ /g, "_")}`]' in js
         assert "if (ring.inked) swatch.style.boxShadow" in js
         assert '(a.category === "collected") - (b.category === "collected")' in js
+
+
+OWNED = [
+    {
+        "outlet_id": f"o{i}",
+        "outlet": f"Paper {i}",
+        "city": "Columbia",
+        "county": "Boone",
+        "county_fips": "29019",
+        "lat": "38.95",
+        "lon": "-92.33",
+        "map": "yes",
+        "map_category": "collected",
+        "owner": owner,
+    }
+    for i, owner in enumerate(
+        ["Big Chain, LLC."] * 3
+        + ["Second Group LLC"] * 2
+        + ["Zeta Media"] * 2
+        + ["One Paper Co", "A Family", ""]
+    )
+]
+
+
+class TestColouredByOwner:
+    """The owners of the most outlets each take a colour and a line in the
+    key; every other outlet is one line, "All other newsrooms"."""
+
+    def test_the_largest_owners_are_the_categories(self, tmp_path):
+        from visuals.outlets import import_registry, run_outlet_map
+
+        import_registry(_registry(tmp_path, OWNED))
+        payload = run_outlet_map({"colour_by": "owner", "owner_groups": "3"})
+        # Ranked by outlets owned, then by name; the company suffix is not
+        # repeated in the key, and each line carries its count.
+        assert payload["meta"]["categories"] == [
+            "Big Chain (3)",
+            "Second Group (2)",
+            "Zeta Media (2)",
+            "All other newsrooms (3)",
+        ]
+        assert payload["meta"]["colour_by"] == "owner"
+        assert payload["meta"]["minor"] == "All other newsrooms (3)"
+
+    def test_a_dot_keeps_what_the_outlet_is(self, tmp_path):
+        from visuals.outlets import import_registry, run_outlet_map
+
+        import_registry(_registry(tmp_path, OWNED))
+        points = run_outlet_map({"colour_by": "owner", "owner_groups": "3"})["points"]
+        by_name = {p["name"]: p for p in points}
+        assert by_name["Paper 0"]["category"] == "Big Chain (3)"
+        assert by_name["Paper 0"]["status"] == "collected"
+        # An outlet with no owner on record is among the others.
+        assert by_name["Paper 9"]["category"] == "All other newsrooms (3)"
+
+    def test_five_owners_unless_the_author_says(self, tmp_path):
+        from visuals.outlets import import_registry, run_outlet_map
+
+        import_registry(_registry(tmp_path, OWNED))
+        categories = run_outlet_map({"colour_by": "owner"})["meta"]["categories"]
+        # Five owners own every owned outlet here; the one with no owner on
+        # record is the sixth line.
+        assert len(categories) == 6
+        assert categories[-1] == "All other newsrooms (1)"
+        assert categories[:2] == ["Big Chain (3)", "Second Group (2)"]
+
+    def test_without_it_the_map_is_as_it_was(self, tmp_path):
+        from visuals.outlets import import_registry, run_outlet_map
+
+        import_registry(_registry(tmp_path, OWNED))
+        payload = run_outlet_map()
+        assert payload["meta"]["categories"] == ["collected"]
+        assert "colour_by" not in payload["meta"]
+
+    def test_the_renderer_draws_the_others_small(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parent.parent
+        js = (root / "static/js/datadesk-chart.js").read_text()
+        assert "function ownerColours(t, categories, minor)" in js
+        assert '(payload.meta || {}).colour_by === "owner"' in js
+        assert "p.category === minor ? dotR * 0.42 : dotR * 1.15" in js
+        assert 'tipRow("status", p.status || p.category)' in js
+
+
+def test_pointing_at_a_newsroom_keeps_its_owners_other_newsrooms():
+    """By owner, the hover fades every dot but the owner's own."""
+    from pathlib import Path
+
+    js = Path("static/js/datadesk-chart.js").read_text()
+    assert "byOwner && !!target.owner && target.owner === other.owner" in js
+
+
+def test_the_tip_on_a_by_owner_map_docks_clear_of_the_dots():
+    """Over the map the tip hid the newsrooms the hover picked out."""
+    from pathlib import Path
+
+    js = Path("static/js/datadesk-chart.js").read_text()
+    assert "byOwner ? tooltip(el, () => dots.nodes()) : tooltip(el)" in js
+    assert "function tooltip(el, clear)" in js

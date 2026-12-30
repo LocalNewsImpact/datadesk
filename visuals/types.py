@@ -631,6 +631,27 @@ CHART_TYPES = (
                 ),
             ),
             Option(
+                "colour_by",
+                "Colour dots by",
+                "choice",
+                note=(
+                    "By owner: the owners of the most outlets each take a "
+                    "colour and a line in the key with their count; every "
+                    "other outlet is a small grey dot."
+                ),
+                values=(
+                    ("", "What each outlet is (collected, print, replica…)"),
+                    ("owner", "Who owns it — the largest owners"),
+                ),
+            ),
+            Option(
+                "owner_groups",
+                "Owners coloured",
+                "choice",
+                note="Read only when dots are coloured by owner.",
+                values=(("", "5"), ("3", "3"), ("4", "4"), ("6", "6")),
+            ),
+            Option(
                 "shade_by",
                 "Shade counties by",
                 "choice",

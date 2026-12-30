@@ -86,6 +86,8 @@ _STRING_KEYS = (
     "categories_drawn",
     "outline",
     "shade_by",
+    "colour_by",
+    "owner_groups",
     "colour_collected",
     "colour_not_collected",
     "colour_print",

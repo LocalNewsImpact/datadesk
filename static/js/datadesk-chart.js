@@ -2114,7 +2114,11 @@
 
   // A pointer-driven tooltip: hover on desktop, tap on touch, click to
   // pin so a value stays readable. One per chart container.
-  function tooltip(el) {
+  // `clear`, when given, returns the marks the tip must not cover. The tip
+  // then leaves the pointer and docks in whichever corner of the drawing
+  // holds the fewest of them -- on a state map, a corner the state's shape
+  // leaves empty -- so pointing at one mark never hides its neighbours.
+  function tooltip(el, clear) {
     if (getComputedStyle(el).position === "static") el.style.position = "relative";
     let node = el.querySelector(".dd-tip");
     if (!node) {
@@ -2125,7 +2129,40 @@
     }
     let pinned = false;
     let last = null;
+    const dock = () => {
+      const box = el.getBoundingClientRect();
+      const svg = el.querySelector("svg");
+      const area = svg ? svg.getBoundingClientRect() : box;
+      const w = node.offsetWidth, h = node.offsetHeight, pad = 6;
+      const centres = Array.from(clear(), (m) => {
+        const r = m.getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      });
+      const right = Math.max(area.left, area.right - w - 4);
+      const bottom = Math.max(area.top, area.bottom - h - 4);
+      // Last, over the key: on a phone the map has no empty corner the
+      // size of a tip, and the key above it is as tall as one.
+      const corners = [[right, area.top + 4], [area.left + 4, bottom],
+        [area.left + 4, area.top + 4], [right, bottom],
+        [Math.max(box.left, box.right - w - 4), box.top + 4]];
+      const covered = ([x, y]) => centres.filter(([cx, cy]) =>
+        cx > x - pad && cx < x + w + pad && cy > y - pad && cy < y + h + pad).length;
+      let best = corners[0], least = Infinity;
+      corners.forEach((c) => {
+        const n = covered(c);
+        if (n < least) { best = c; least = n; }
+      });
+      node.style.left = best[0] - box.left + "px";
+      node.style.top = best[1] - box.top + "px";
+    };
+    let docked = null;
     const place = (event) => {
+      if (clear) {
+        // Once per tip, not per pointer move: the corner depends on the
+        // tip's size, and the marks do not move under it.
+        if (docked !== last) { dock(); docked = last; }
+        return;
+      }
       const box = el.getBoundingClientRect();
       const x = event.clientX - box.left;
       const y = event.clientY - box.top;
@@ -3885,6 +3922,23 @@
     return out;
   }
 
+  // A map coloured by owner: each of the largest owners takes one of the
+  // theme's colours, in the key's order, passing over any within 30 degrees
+  // of the county ramp as above. Every other newsroom is the theme's quiet
+  // grey, so the groups read against the whole state.
+  function ownerColours(t, categories, minor) {
+    const hueOf = (c) => { const h = d3.hsl(c).h; return Number.isNaN(h) ? 0 : h; };
+    const gap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+    const ramp = hueOf(t.seqHigh || t.series[0]);
+    const named = categories.filter((c) => c !== minor);
+    const free = t.series.filter((c) => gap(hueOf(c), ramp) >= 30);
+    const pool = free.length >= named.length ? free : t.series;
+    const out = {};
+    named.forEach((c, i) => { out[c] = pool[i % pool.length]; });
+    if (minor) out[minor] = t.other;
+    return out;
+  }
+
   // Collected against not is the distinction the map exists to show, and a
   // hue alone did not carry it: green beside orange at 4px on a shaded
   // county reads as one dot. Every newsroom we did NOT collect -- a website
@@ -4563,7 +4617,12 @@
     const geoLevel = (payload.meta || {}).level === "tract" ? "tracts" : "counties";
     // The renderer's choice first -- clear of the shading ramp -- then the
     // author's, a slot in the same palette so it follows the theme.
-    const palette = byCategory ? newsroomColours(t) : {};
+    // Or by who owns it: the feed names the owners and the one line for
+    // everything else, and the dots take their colours in that order.
+    const byOwner = byCategory && (payload.meta || {}).colour_by === "owner";
+    const minor = byOwner ? (payload.meta || {}).minor || "" : "";
+    const palette = byOwner ? ownerColours(t, categories, minor)
+      : byCategory ? newsroomColours(t) : {};
     for (const c of NEWSROOM_CATEGORIES) {
       const slot = parseInt(config[`colour_${c.replace(/ /g, "_")}`], 10);
       if (slot >= 1 && t.series[slot - 1]) palette[c] = t.series[slot - 1];
@@ -4705,7 +4764,12 @@
       // did not collect.
       if (byCategory) placed.sort((a, b) =>
         (a.category === "collected") - (b.category === "collected"));
-      const ringOf = (p) => newsroomRing(t, p.category, config.outline);
+      // By owner, the small grey dots go down first and the owners' dots
+      // over them, each with a surface-coloured ring to part it from the next.
+      if (byOwner) placed.sort((a, b) => (a.category !== minor) - (b.category !== minor));
+      const ringOf = (p) => !byOwner ? newsroomRing(t, p.category, config.outline)
+        : p.category === minor ? { stroke: "none", width: 0, inked: false }
+          : { stroke: t.surface, width: 1, inked: false };
       // A story dot is sized by its count and may overlap; a newsroom dot is
       // one outlet, and two at one point must both be seen. Small enough
       // that a city's dozen fit its county, large enough to point at:
@@ -4715,16 +4779,22 @@
       const xy = byCategory ? spreadCoincident(at, dotR) : at;
       const dots = frame.append("g").selectAll("circle").data(placed).join("circle")
         .attr("transform", (p, i) => `translate(${xy[i]})`)
-        .attr("r", (p) => (byCategory ? dotR : r(p.stories)))
+        // An owner's dot a little larger than a newsroom's usual, and one of
+        // "all other" under half of it: the eye goes to the groups.
+        .attr("r", (p) => (byOwner ? (p.category === minor ? dotR * 0.42 : dotR * 1.15)
+          : byCategory ? dotR : r(p.stories)))
         .attr("fill", (p) => byCategory ? colourOf(p.category) :
           (t.points || t.series)[PRECISION[p.level] ?? 0] ||
           t.series[PRECISION[p.level] ?? 0])
-        .attr("fill-opacity", (p) => (byCategory && p.category === "collected" ? 1 : 0.85))
+        .attr("fill-opacity", (p) => (byOwner ? (p.category === minor ? 0.9 : 1)
+          : byCategory && p.category === "collected" ? 1 : 0.85))
         .attr("stroke", (p) => (byCategory ? ringOf(p).stroke : t.surface))
         .attr("stroke-width", (p) => (byCategory ? ringOf(p).width : 1));
 
       el.replaceChildren(svg.node());
-      const tip = tooltip(el);
+      // By owner the tip docks clear of the dots: over the map it would hide
+      // the very newsrooms the hover has just picked out.
+      const tip = byOwner ? tooltip(el, () => dots.nodes()) : tooltip(el);
       const bindCounties = () => interactive(counties, tip, (f) => {
         const n = byCounty.get(String(f.id));
         if (layerScale) {
@@ -4752,7 +4822,7 @@
         // "status", not "kind": collected, not collected, print, replica
         // and social say where a newsroom stands in the study, not what
         // sort of newsroom it is.
-        tipRow("status", p.category) +
+        tipRow("status", p.status || p.category) +
         tipRow("place", p.place) +
         tipRow("county", p.county) +
         tipRow("owner", p.owner) +
@@ -4762,14 +4832,19 @@
         tipRow("precision", p.level) +
         tipRow("stories", p.stories) +
         tipRow("publishers", p.publishers),
-        { group: dots, related: (target, other) => target === other });
+        // By owner, pointing at one newsroom keeps every newsroom of the
+        // same owner and fades the rest: where a group publishes is the
+        // pattern the map is for. A newsroom with no owner on record is
+        // related to itself alone.
+        { group: dots, related: (target, other) => target === other ||
+          (byOwner && !!target.owner && target.owner === other.owner) });
 
       // Two legends: the dot precisions and the shading thresholds.
       let key = null;
       const showLegend = () => {
         if (key) key.remove();
         key = storyMapLegend(t, {
-          byCategory, categories, placed, colourOf, outline: config.outline, max,
+          byCategory, byOwner, minor, categories, placed, colourOf, outline: config.outline, max,
           layerScale, unit, cuts, highest, bandLabels, ramp, values, beyond,
         });
         el.prepend(key);
@@ -4804,7 +4879,7 @@
   // what the renderer reads stays in the renderer.
   function storyMapLegend(t, s) {
     const d3 = global.d3;
-    const { byCategory, categories, placed, colourOf, outline, max, layerScale,
+    const { byCategory, byOwner, minor, categories, placed, colourOf, outline, max, layerScale,
       unit, cuts, highest, bandLabels, ramp, values, beyond } = s;
     const legend = document.createElement("div");
     legend.className = "dd-legend";
@@ -4815,6 +4890,9 @@
         // The key shows the ring the dot wears.
         const ring = newsroomRing(t, c, outline);
         if (ring.inked) swatch.style.boxShadow = `inset 0 0 0 ${ring.width}px ${ring.stroke}`;
+        if (byOwner) swatch.style.boxShadow = "";   // an owner's dot wears no ink ring, on the map or here
+        // "All other newsrooms" is the small dot on the map, and in the key.
+        if (byOwner && c === minor) swatch.style.transform = "scale(0.45)";
         legend.appendChild(item);
       }
     }
