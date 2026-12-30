@@ -2225,10 +2225,23 @@
   function interactive(sel, tip, html, opts) {
     const group = (opts && opts.group) || null;
     const related = (opts && opts.related) || null;
-    const undim = () => group && group.style("opacity", null);
+    // `backdrop` is what the marks are drawn over. It fades with the
+    // unrelated marks, so the ones kept stand out from the ground as well
+    // as from their neighbours.
+    const backdrop = (opts && opts.backdrop) || null;
+    // `mark(node, on)` restyles a kept mark while it is isolated, and puts
+    // it back: fading the rest was not enough to make the kept ones read.
+    const mark = (opts && opts.mark) || null;
+    const undim = () => {
+      if (group) group.style("opacity", null);
+      if (group && mark) group.each(function () { mark(this, false); });
+      if (backdrop) backdrop.style("opacity", null);
+    };
     const isolate = (target) => {
       if (group && related) {
-        group.style("opacity", (other) => (related(target, other) ? 1 : 0.15));
+        group.style("opacity", (other) => (related(target, other) ? 1 : (mark ? 0.1 : 0.15)));
+        if (mark) group.each(function (other) { mark(this, related(target, other)); });
+        if (backdrop) backdrop.style("opacity", 0.55);
       }
     };
     // Entering a mark shows its tooltip and dims its siblings; moving
@@ -4795,8 +4808,11 @@
       // By owner the tip docks clear of the dots: over the map it would hide
       // the very newsrooms the hover has just picked out.
       const tip = byOwner ? tooltip(el, () => dots.nodes()) : tooltip(el);
+      // An unshaded newsroom map has no areas to count from; its counties'
+      // counts come in `meta.located`.
+      const located = (payload.meta || {}).located || null;
       const bindCounties = () => interactive(counties, tip, (f) => {
-        const n = byCounty.get(String(f.id));
+        const n = located ? located[String(f.id)] : byCounty.get(String(f.id));
         if (layerScale) {
           const a = areaOf.get(String(f.id));
           const shown = a && a.value != null
@@ -4836,8 +4852,25 @@
         // same owner and fades the rest: where a group publishes is the
         // pattern the map is for. A newsroom with no owner on record is
         // related to itself alone.
-        { group: dots, related: (target, other) => target === other ||
-          (byOwner && !!target.owner && target.owner === other.owner) });
+        // The counties fade with them: a pale dot on a grey county is
+        // hard to tell from a kept one.
+        // The kept dots grow by a third and take a ring in a darker shade
+        // of their own colour. A near-black ring was tried first and read
+        // as a different kind of mark (2026-12-30).
+        { group: dots, backdrop: byOwner ? counties : null,
+          mark: byOwner ? (node, on) => {
+            const dot = d3.select(node);
+            if (node.dataset.r === undefined) {
+              node.dataset.r = dot.attr("r");
+              node.dataset.stroke = dot.attr("stroke");
+              node.dataset.strokeWidth = dot.attr("stroke-width");
+            }
+            dot.attr("r", on ? node.dataset.r * 1.3 : node.dataset.r)
+              .attr("stroke", on ? d3.color(dot.attr("fill")).darker(1.1) : node.dataset.stroke)
+              .attr("stroke-width", on ? 1.5 : node.dataset.strokeWidth);
+          } : null,
+          related: (target, other) => target === other ||
+            (byOwner && !!target.owner && target.owner === other.owner) });
 
       // Two legends: the dot precisions and the shading thresholds.
       let key = null;
