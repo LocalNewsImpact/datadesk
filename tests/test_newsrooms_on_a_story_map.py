@@ -526,6 +526,8 @@ def test_pointing_at_a_newsroom_keeps_its_owners_other_newsrooms():
     # ...and the counties under them fade too.
     assert "backdrop: byOwner ? counties : null" in js
     assert 'backdrop.style("opacity", 0.4)' in js
+    # ...and the kept dots take a dark ring and grow.
+    assert '.attr("stroke", on ? "#161616" : node.dataset.stroke)' in js
 
 
 def test_the_tip_on_a_by_owner_map_docks_clear_of_the_dots():

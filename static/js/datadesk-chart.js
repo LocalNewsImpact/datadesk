@@ -2229,13 +2229,18 @@
     // unrelated marks, so the ones kept stand out from the ground as well
     // as from their neighbours.
     const backdrop = (opts && opts.backdrop) || null;
+    // `mark(node, on)` restyles a kept mark while it is isolated, and puts
+    // it back: fading the rest was not enough to make the kept ones read.
+    const mark = (opts && opts.mark) || null;
     const undim = () => {
       if (group) group.style("opacity", null);
+      if (group && mark) group.each(function () { mark(this, false); });
       if (backdrop) backdrop.style("opacity", null);
     };
     const isolate = (target) => {
       if (group && related) {
-        group.style("opacity", (other) => (related(target, other) ? 1 : 0.15));
+        group.style("opacity", (other) => (related(target, other) ? 1 : (mark ? 0.08 : 0.15)));
+        if (mark) group.each(function (other) { mark(this, related(target, other)); });
         if (backdrop) backdrop.style("opacity", 0.4);
       }
     };
@@ -4849,7 +4854,20 @@
         // related to itself alone.
         // The counties fade with them: a pale dot on a grey county is
         // hard to tell from a kept one.
+        // The kept dots grow by a third and take a near-black ring, the
+        // one edge that reads on the faded ground whatever the owner's hue.
         { group: dots, backdrop: byOwner ? counties : null,
+          mark: byOwner ? (node, on) => {
+            const dot = d3.select(node);
+            if (node.dataset.r === undefined) {
+              node.dataset.r = dot.attr("r");
+              node.dataset.stroke = dot.attr("stroke");
+              node.dataset.strokeWidth = dot.attr("stroke-width");
+            }
+            dot.attr("r", on ? node.dataset.r * 1.35 : node.dataset.r)
+              .attr("stroke", on ? "#161616" : node.dataset.stroke)
+              .attr("stroke-width", on ? 1.5 : node.dataset.strokeWidth);
+          } : null,
           related: (target, other) => target === other ||
             (byOwner && !!target.owner && target.owner === other.owner) });
 
