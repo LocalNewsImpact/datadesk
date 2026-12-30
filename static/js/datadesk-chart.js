@@ -2114,7 +2114,11 @@
 
   // A pointer-driven tooltip: hover on desktop, tap on touch, click to
   // pin so a value stays readable. One per chart container.
-  function tooltip(el) {
+  // `clear`, when given, returns the marks the tip must not cover. The tip
+  // then leaves the pointer and docks in whichever corner of the drawing
+  // holds the fewest of them -- on a state map, a corner the state's shape
+  // leaves empty -- so pointing at one mark never hides its neighbours.
+  function tooltip(el, clear) {
     if (getComputedStyle(el).position === "static") el.style.position = "relative";
     let node = el.querySelector(".dd-tip");
     if (!node) {
@@ -2125,7 +2129,40 @@
     }
     let pinned = false;
     let last = null;
+    const dock = () => {
+      const box = el.getBoundingClientRect();
+      const svg = el.querySelector("svg");
+      const area = svg ? svg.getBoundingClientRect() : box;
+      const w = node.offsetWidth, h = node.offsetHeight, pad = 6;
+      const centres = Array.from(clear(), (m) => {
+        const r = m.getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      });
+      const right = Math.max(area.left, area.right - w - 4);
+      const bottom = Math.max(area.top, area.bottom - h - 4);
+      // Last, over the key: on a phone the map has no empty corner the
+      // size of a tip, and the key above it is as tall as one.
+      const corners = [[right, area.top + 4], [area.left + 4, bottom],
+        [area.left + 4, area.top + 4], [right, bottom],
+        [Math.max(box.left, box.right - w - 4), box.top + 4]];
+      const covered = ([x, y]) => centres.filter(([cx, cy]) =>
+        cx > x - pad && cx < x + w + pad && cy > y - pad && cy < y + h + pad).length;
+      let best = corners[0], least = Infinity;
+      corners.forEach((c) => {
+        const n = covered(c);
+        if (n < least) { best = c; least = n; }
+      });
+      node.style.left = best[0] - box.left + "px";
+      node.style.top = best[1] - box.top + "px";
+    };
+    let docked = null;
     const place = (event) => {
+      if (clear) {
+        // Once per tip, not per pointer move: the corner depends on the
+        // tip's size, and the marks do not move under it.
+        if (docked !== last) { dock(); docked = last; }
+        return;
+      }
       const box = el.getBoundingClientRect();
       const x = event.clientX - box.left;
       const y = event.clientY - box.top;
@@ -4755,7 +4792,9 @@
         .attr("stroke-width", (p) => (byCategory ? ringOf(p).width : 1));
 
       el.replaceChildren(svg.node());
-      const tip = tooltip(el);
+      // By owner the tip docks clear of the dots: over the map it would hide
+      // the very newsrooms the hover has just picked out.
+      const tip = byOwner ? tooltip(el, () => dots.nodes()) : tooltip(el);
       const bindCounties = () => interactive(counties, tip, (f) => {
         const n = byCounty.get(String(f.id));
         if (layerScale) {
