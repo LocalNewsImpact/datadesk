@@ -523,6 +523,9 @@ def test_pointing_at_a_newsroom_keeps_its_owners_other_newsrooms():
 
     js = Path("static/js/datadesk-chart.js").read_text()
     assert "byOwner && !!target.owner && target.owner === other.owner" in js
+    # ...and the counties under them fade too.
+    assert "backdrop: byOwner ? counties : null" in js
+    assert 'backdrop.style("opacity", 0.4)' in js
 
 
 def test_the_tip_on_a_by_owner_map_docks_clear_of_the_dots():

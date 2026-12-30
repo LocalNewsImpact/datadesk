@@ -2225,10 +2225,18 @@
   function interactive(sel, tip, html, opts) {
     const group = (opts && opts.group) || null;
     const related = (opts && opts.related) || null;
-    const undim = () => group && group.style("opacity", null);
+    // `backdrop` is what the marks are drawn over. It fades with the
+    // unrelated marks, so the ones kept stand out from the ground as well
+    // as from their neighbours.
+    const backdrop = (opts && opts.backdrop) || null;
+    const undim = () => {
+      if (group) group.style("opacity", null);
+      if (backdrop) backdrop.style("opacity", null);
+    };
     const isolate = (target) => {
       if (group && related) {
         group.style("opacity", (other) => (related(target, other) ? 1 : 0.15));
+        if (backdrop) backdrop.style("opacity", 0.4);
       }
     };
     // Entering a mark shows its tooltip and dims its siblings; moving
@@ -4836,8 +4844,11 @@
         // same owner and fades the rest: where a group publishes is the
         // pattern the map is for. A newsroom with no owner on record is
         // related to itself alone.
-        { group: dots, related: (target, other) => target === other ||
-          (byOwner && !!target.owner && target.owner === other.owner) });
+        // The counties fade with them: a pale dot on a grey county is
+        // hard to tell from a kept one.
+        { group: dots, backdrop: byOwner ? counties : null,
+          related: (target, other) => target === other ||
+            (byOwner && !!target.owner && target.owner === other.owner) });
 
       // Two legends: the dot precisions and the shading thresholds.
       let key = null;
