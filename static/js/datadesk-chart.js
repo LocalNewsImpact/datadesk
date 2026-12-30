@@ -4803,8 +4803,11 @@
       // By owner the tip docks clear of the dots: over the map it would hide
       // the very newsrooms the hover has just picked out.
       const tip = byOwner ? tooltip(el, () => dots.nodes()) : tooltip(el);
+      // An unshaded newsroom map has no areas to count from; its counties'
+      // counts come in `meta.located`.
+      const located = (payload.meta || {}).located || null;
       const bindCounties = () => interactive(counties, tip, (f) => {
-        const n = byCounty.get(String(f.id));
+        const n = located ? located[String(f.id)] : byCounty.get(String(f.id));
         if (layerScale) {
           const a = areaOf.get(String(f.id));
           const shown = a && a.value != null

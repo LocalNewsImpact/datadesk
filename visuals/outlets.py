@@ -473,13 +473,15 @@ def run_outlet_map(config=None):
     groups = largest_owners(drawn, wanted_owners) if by_owner else {}
     others = sum(1 for o, _c, _a in drawn if (o.owner or "").strip() not in groups)
     other_line = f"{OTHER_OWNERS} ({others})"
-    points, by_county = [], {}
+    points, by_county, located = [], {}, {}
     for o, category, articles in drawn:
         counted = shade_by == "" or (
             shade_by == "collected" and category == "collected"
         )
         if o.county_fips and counted:
             by_county[o.county_fips] = by_county.get(o.county_fips, 0) + 1
+        if o.county_fips:
+            located[o.county_fips] = located.get(o.county_fips, 0) + 1
         if o.lat is None or o.lon is None:
             continue
         status = category
@@ -517,6 +519,11 @@ def run_outlet_map(config=None):
         "areas": len(areas),
         "newsrooms": sum(by_county.values()),
     }
+    if shade_by == "none":
+        # An unshaded map sends no areas, and a county pointed at read
+        # "newsrooms located here: 0" everywhere. The count it should say
+        # travels here instead, so nothing is shaded by it.
+        meta["located"] = located
     if by_owner:
         meta["colour_by"] = "owner"
         meta["minor"] = other_line

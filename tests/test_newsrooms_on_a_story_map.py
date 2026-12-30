@@ -535,3 +535,19 @@ def test_the_tip_on_a_by_owner_map_docks_clear_of_the_dots():
     js = Path("static/js/datadesk-chart.js").read_text()
     assert "byOwner ? tooltip(el, () => dots.nodes()) : tooltip(el)" in js
     assert "function tooltip(el, clear)" in js
+
+
+def test_an_unshaded_map_still_counts_each_countys_newsrooms(tmp_path):
+    """Unshaded, every county pointed at read "newsrooms located here: 0"."""
+    from pathlib import Path
+
+    from visuals.outlets import import_registry, run_outlet_map
+
+    import_registry(_registry(tmp_path, OWNED))
+    plain = run_outlet_map({"shade_by": "none"})
+    assert plain["areas"] == []
+    assert sum(plain["meta"]["located"].values()) == plain["meta"]["points"]
+    # A shaded map counts from its areas, as before.
+    assert "located" not in run_outlet_map({})["meta"]
+    js = Path("static/js/datadesk-chart.js").read_text()
+    assert "located ? located[String(f.id)] : byCounty.get(String(f.id))" in js
