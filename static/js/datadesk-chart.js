@@ -2239,9 +2239,9 @@
     };
     const isolate = (target) => {
       if (group && related) {
-        group.style("opacity", (other) => (related(target, other) ? 1 : (mark ? 0.08 : 0.15)));
+        group.style("opacity", (other) => (related(target, other) ? 1 : (mark ? 0.1 : 0.15)));
         if (mark) group.each(function (other) { mark(this, related(target, other)); });
-        if (backdrop) backdrop.style("opacity", 0.4);
+        if (backdrop) backdrop.style("opacity", 0.55);
       }
     };
     // Entering a mark shows its tooltip and dims its siblings; moving
@@ -4854,8 +4854,9 @@
         // related to itself alone.
         // The counties fade with them: a pale dot on a grey county is
         // hard to tell from a kept one.
-        // The kept dots grow by a third and take a near-black ring, the
-        // one edge that reads on the faded ground whatever the owner's hue.
+        // The kept dots grow by a third and take a ring in a darker shade
+        // of their own colour. A near-black ring was tried first and read
+        // as a different kind of mark (2026-12-30).
         { group: dots, backdrop: byOwner ? counties : null,
           mark: byOwner ? (node, on) => {
             const dot = d3.select(node);
@@ -4864,8 +4865,8 @@
               node.dataset.stroke = dot.attr("stroke");
               node.dataset.strokeWidth = dot.attr("stroke-width");
             }
-            dot.attr("r", on ? node.dataset.r * 1.35 : node.dataset.r)
-              .attr("stroke", on ? "#161616" : node.dataset.stroke)
+            dot.attr("r", on ? node.dataset.r * 1.3 : node.dataset.r)
+              .attr("stroke", on ? d3.color(dot.attr("fill")).darker(1.1) : node.dataset.stroke)
               .attr("stroke-width", on ? 1.5 : node.dataset.strokeWidth);
           } : null,
           related: (target, other) => target === other ||
