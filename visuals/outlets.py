@@ -407,6 +407,32 @@ def outlets_on(first, last):
     return drawn
 
 
+#: What a company's name ends in that a map's key need not repeat.
+_COMPANY_TAIL = re.compile(r",?\s+(?:LLC|L\.L\.C|Inc|Co|Corp|Ltd)\.?$", re.IGNORECASE)
+
+#: The key's line for every newsroom outside the largest owners.
+OTHER_OWNERS = "All other newsrooms"
+
+
+def largest_owners(drawn, count=5):
+    """{owner: its line in the key} for the owners of the most drawn outlets.
+
+    Ranked by how many of the drawn outlets each owns, then by name, so two
+    owners of seven each keep one order from one build to the next. The line
+    is the owner's name without its company suffix, and its count: a key that
+    reads "CherryRoad Media (21)" needs no second table.
+    """
+    owned = {}
+    for o, _category, _articles in drawn:
+        owner = (o.owner or "").strip()
+        if owner:
+            owned[owner] = owned.get(owner, 0) + 1
+    ranked = sorted(owned.items(), key=lambda kv: (-kv[1], kv[0].lower()))[:count]
+    return {
+        owner: f"{_COMPANY_TAIL.sub('', owner).strip()} ({n})" for owner, n in ranked
+    }
+
+
 def run_outlet_map(config=None):
     """{points, areas, meta} for an outlet map (docs/OUTLET_MAP.md).
 
@@ -439,6 +465,14 @@ def run_outlet_map(config=None):
         when, articles_label = "", "articles in March 2026"
     if wanted:
         drawn = [d for d in drawn if d[1] in wanted]
+    # Coloured by who owns it, not by what it is: the owners of the most
+    # outlets each take a colour, and every other outlet is one small grey
+    # dot, so the groups read against the whole state.
+    by_owner = (config.get("colour_by") or "") == "owner"
+    wanted_owners = _int(config.get("owner_groups")) or 5
+    groups = largest_owners(drawn, wanted_owners) if by_owner else {}
+    others = sum(1 for o, _c, _a in drawn if (o.owner or "").strip() not in groups)
+    other_line = f"{OTHER_OWNERS} ({others})"
     points, by_county = [], {}
     for o, category, articles in drawn:
         counted = shade_by == "" or (
@@ -448,10 +482,14 @@ def run_outlet_map(config=None):
             by_county[o.county_fips] = by_county.get(o.county_fips, 0) + 1
         if o.lat is None or o.lon is None:
             continue
+        status = category
+        if by_owner:
+            category = groups.get((o.owner or "").strip(), other_line)
         points.append(
             {
                 "name": o.name,
                 "category": category,
+                "status": status,
                 "place": f"{o.city}, {o.state}" if o.city else o.state,
                 "county": o.county,
                 "geoid": o.county_fips,
@@ -471,12 +509,17 @@ def run_outlet_map(config=None):
     meta = {
         "unit": "outlets we collect from" if shade_by == "collected" else "newsrooms",
         "categories": [
-            c for c in CATEGORIES if any(p["category"] == c for p in points)
+            c
+            for c in ([*groups.values(), other_line] if by_owner else CATEGORIES)
+            if any(p["category"] == c for p in points)
         ],
         "points": len(points),
         "areas": len(areas),
         "newsrooms": sum(by_county.values()),
     }
+    if by_owner:
+        meta["colour_by"] = "owner"
+        meta["minor"] = other_line
     if when:
         meta["as_of"] = when
     return {"points": points, "areas": areas, "meta": meta}

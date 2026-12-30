@@ -35,6 +35,8 @@ it. It is now its own type, `outletmap`.
 | Draw | which kinds: collected, not collected, print, replica, social. None ticked draws all. |
 | Colour: *kind* | Automatic, or a slot of the visual's palette. A slot, not a hex, so a colour follows the theme in light and dark. Automatic keeps the renderer's choice, which stays 30° clear of the shading ramp's hue. |
 | Outlines | ink ring on everything we do not collect (default), or none. |
+| Colour dots by | what each outlet is (default), or who owns it. By owner, the owners of the most drawn outlets each take a colour of the visual's palette and a line in the key with their count ("CherryRoad Media (21)", ranked by count, then name, the company suffix dropped); every other outlet is a small grey dot under one line, "All other newsrooms (n)". The outlet's own kind stays in the feed as `status` and in the tooltip. |
+| Owners coloured | 5 (default), or 3, 4 or 6. Read only when dots are coloured by owner. |
 | Shade counties by | the drawn outlets located there (default), the ones we collect from, or no shading. |
 | Shading steps | as a story map. |
 
