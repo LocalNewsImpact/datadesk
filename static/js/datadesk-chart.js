@@ -4793,7 +4793,12 @@
         tipRow("precision", p.level) +
         tipRow("stories", p.stories) +
         tipRow("publishers", p.publishers),
-        { group: dots, related: (target, other) => target === other });
+        // By owner, pointing at one newsroom keeps every newsroom of the
+        // same owner and fades the rest: where a group publishes is the
+        // pattern the map is for. A newsroom with no owner on record is
+        // related to itself alone.
+        { group: dots, related: (target, other) => target === other ||
+          (byOwner && !!target.owner && target.owner === other.owner) });
 
       // Two legends: the dot precisions and the shading thresholds.
       let key = null;

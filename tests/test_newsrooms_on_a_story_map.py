@@ -515,3 +515,11 @@ class TestColouredByOwner:
         assert '(payload.meta || {}).colour_by === "owner"' in js
         assert "p.category === minor ? dotR * 0.42 : dotR * 1.15" in js
         assert 'tipRow("status", p.status || p.category)' in js
+
+
+def test_pointing_at_a_newsroom_keeps_its_owners_other_newsrooms():
+    """By owner, the hover fades every dot but the owner's own."""
+    from pathlib import Path
+
+    js = Path("static/js/datadesk-chart.js").read_text()
+    assert "byOwner && !!target.owner && target.owner === other.owner" in js
