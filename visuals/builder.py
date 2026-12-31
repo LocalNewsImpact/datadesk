@@ -19,6 +19,7 @@ CHART_KINDS = (
     "chord",
     "arc",
     "sankey",
+    "ownersankey",
     "choropleth",
     "points",
     "locator",
@@ -94,6 +95,11 @@ _STRING_KEYS = (
     "colour_replica",
     "colour_social",
     "as_of",
+    # The ownership chart's own options (types.ChartType("ownersankey")).
+    "focus_owner",
+    "first_year",
+    "unit_noun",
+    "focus_colour",
     # The civic interest area, coverage density and swipe maps
     # (types.ChartType("civicarea"), "coveragemap", "swipemap").
     "news_ties",
@@ -264,6 +270,9 @@ CHART_LIBS = {
     # the same way it ships hexbin and the extra projections. It is 6KB
     # and only a sankey needs it.
     "sankey": ("d3", "sankey"),
+    # Its own layout, in the renderer: columns are years and a band keeps
+    # its row, which is not the layout d3-sankey computes.
+    "ownersankey": ("d3",),
     "storymap": ("d3", "topojson"),
     # The story map's renderer, so the story map's libraries.
     "outletmap": ("d3", "topojson"),

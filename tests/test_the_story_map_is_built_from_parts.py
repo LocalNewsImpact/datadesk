@@ -175,7 +175,9 @@ class TestOneLegendBuilder:
         # svgRoot itself, and the sankey, which sizes itself by how many
         # rows it has and sets its face as attributes rather than style.
         assert source.count('d3.create("svg")') == 2
-        assert source.count("svgRoot(width, height, t, { centred: false })") == 2
+        # The two maps, and the ownership chart, which draws from the top
+        # left as they do.
+        assert source.count("svgRoot(width, height, t, { centred: false })") == 3
         root = _function(source, "svgRoot")
         assert "centred" in root and "display:block;" in root
 

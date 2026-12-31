@@ -177,6 +177,7 @@ def steps_for(visual):
         COVERAGE_MAP_KIND,
         LAYER_MAP_KIND,
         OUTLET_MAP_KIND,
+        OWNERSHIP_KIND,
         SWIPE_MAP_KIND,
     )
 
@@ -187,7 +188,9 @@ def steps_for(visual):
     kind = (visual.config or {}).get("kind")
     # A civic interest area draws its uploaded table, and a swipe its two
     # maps: what is chosen about either is on the Look step.
-    if kind in (OUTLET_MAP_KIND, SWIPE_MAP_KIND, CIVIC_AREA_KIND):
+    # An ownership chart draws the registry's events whole: its owner and its
+    # first year are on the Look step too.
+    if kind in (OUTLET_MAP_KIND, SWIPE_MAP_KIND, CIVIC_AREA_KIND, OWNERSHIP_KIND):
         return tuple(s for s in STEPS if s.slug in ("type", "theme", "publish"))
     # A coverage density map counts a slice of the corpus -- its months and
     # datasets, on the Data step -- over the hexagons of the area it names.

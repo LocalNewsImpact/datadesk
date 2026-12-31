@@ -684,6 +684,7 @@ def test_every_d3_kind_carries_the_same_hover_layer():
         "renderArc",
         "renderStoryMap",
         "renderSankey",
+        "renderOwnerSankey",
     ):
         body = js[js.index(f"function {kind}(") :]
         body = body[: body.index("\n  function ")]

@@ -302,6 +302,11 @@ def theme_panel(visual, post=None):
             from visuals.outlets import as_of_period
 
             as_of_period(config["as_of"])
+        if config.get("first_year"):
+            # The same, for an ownership chart's first column.
+            from visuals.ownership import first_year_of
+
+            first_year_of(config["first_year"])
         # A framing option is typed as a place and read as a code. The
         # renderer frames on FIPS because that is what the boundary file
         # is keyed by, and nobody knows Missouri is 29 -- the same
@@ -1227,6 +1232,7 @@ def _picks_columns(chart):
     from visuals.services import (
         FIGURE_KINDS,
         OUTLET_MAP_KIND,
+        OWNERSHIP_KIND,
         STORY_MAP_KIND,
         SWIPE_MAP_KIND,
     )
@@ -1234,6 +1240,7 @@ def _picks_columns(chart):
     return not chart.roles and chart.id not in (
         STORY_MAP_KIND,
         OUTLET_MAP_KIND,
+        OWNERSHIP_KIND,
         "layermap",
         SWIPE_MAP_KIND,
         *FIGURE_KINDS,

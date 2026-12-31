@@ -161,6 +161,9 @@ STORY_MAP_KIND = "storymap"
 #: The outlet registry as a map: the story map's renderer and style rules,
 #: its own data and options (docs/OUTLET_MAP.md).
 OUTLET_MAP_KIND = "outletmap"
+#: Who held each newsroom, year by year, from the registry and its dated
+#: events (visuals/ownership.py, docs/OWNERSHIP_OVER_YEARS.md).
+OWNERSHIP_KIND = "ownersankey"
 #: Newsrooms and coverage with Census layers over them (docs/LAYERED_MAP.md).
 LAYER_MAP_KIND = "layermap"
 #: A town's civic interest area and its coverage density, drawn here as
@@ -332,6 +335,15 @@ def fetch_source_data(visual, wait=True):
         return compose_area(visual.config or {})
     if kind == COVERAGE_MAP_KIND:
         return compose_coverage(visual, wait=wait)
+    # An ownership chart draws the registry and its events whole, whatever
+    # source the visual was made with: it has no slice to choose.
+    if kind == OWNERSHIP_KIND:
+        from visuals.ownership import OwnershipError, run_ownership
+
+        try:
+            return run_ownership(visual.config or {})
+        except OwnershipError as exc:
+            raise DataSourceError(str(exc)) from exc
     if visual.source_kind == INLINE:
         raise DataSourceError(
             "Inline visuals refresh by uploading a new file in the builder."

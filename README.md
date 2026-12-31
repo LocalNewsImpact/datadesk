@@ -276,6 +276,7 @@ Django admin.
 | [docs/CLASSIFICATION_REVIEW_QUEUE.md](docs/CLASSIFICATION_REVIEW_QUEUE.md) | The CIN labelling queue, sampling, the classifier role |
 | [docs/CODEBOOK.md](docs/CODEBOOK.md), [docs/CIN_ROUNDS.md](docs/CIN_ROUNDS.md) | CIN category definitions and coder guidance; rounds over cohorts (a proposal) |
 | [docs/OUTLET_MAP.md](docs/OUTLET_MAP.md), [docs/OUTLET_EVENTS.md](docs/OUTLET_EVENTS.md) | The outlet registry as a map; its history as events, imports and export |
+| [docs/OWNERSHIP_OVER_YEARS.md](docs/OWNERSHIP_OVER_YEARS.md) | Who held each newsroom, year by year: the ownership chart, its holder rule and the owner groups file |
 | [docs/LAYERED_MAP.md](docs/LAYERED_MAP.md) | The layered map and the Census layer store (`fetch_census_layers`) |
 | [docs/REVIEW_2026-09-30.md](docs/REVIEW_2026-09-30.md) | A code and documentation review, ranked, for the next pieces of work |
 | `docs/crawler_schema.txt` | The crawler schema snapshot the tests build their fixtures from |
