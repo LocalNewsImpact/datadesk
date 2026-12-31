@@ -487,7 +487,19 @@ class TestGroupsTakeTheirOwnColours:
         """One label per group, at the centre of its areas together."""
         body = self._locator()
         assert "picked.filter((f) => groupOf(f) === g)" in body
-        assert "plateLabels(figure, labelled, t)" in body
+
+    def test_a_group_label_stands_beside_its_areas_with_no_plate(self):
+        """Plain ink on the basemap. A plate on each of eight colours covered
+        the areas the labels named (D. Kiesow, 2026-12-31). An ungrouped map
+        keeps its plates: its labels sit on the one dark highlight."""
+        body = self._locator()
+        assert "groups.length) besideLabels(figure, labelled);" in body
+        assert "locator_labels) plateLabels(figure, labelled, t);" in body
+        source = CHART_JS.read_text()
+        start = source.index("function besideLabels")
+        beside = source[start : source.index("function plateLabels", start)]
+        assert "createElementNS" not in beside, "a group label has grown a plate"
+        assert "boxes.some((b) => hits(box, b))" in beside
 
     def test_colours_without_labels_get_a_key(self):
         """A colour that means something and is explained nowhere is a

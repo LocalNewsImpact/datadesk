@@ -1980,7 +1980,10 @@
       // IN THE DOCUMENT FIRST. `getBBox` on a detached node reports nothing,
       // so measuring before the figure is mounted silently plates nothing.
       el.replaceChildren(figure);
-      if (config.locator_labels) plateLabels(figure, labelled, t);
+      // A group's name stands beside its areas in plain ink, with no plate:
+      // eight plates on eight colours hid the areas they named.
+      if (config.locator_labels && groups.length) besideLabels(figure, labelled);
+      else if (config.locator_labels) plateLabels(figure, labelled, t);
       // Colours that mean something need a key. With the labels on the map
       // each group is named where it stands, and a key would say it twice.
       else if (groups.length) {
@@ -2007,6 +2010,54 @@
   //: against the names anyway rather than assumed.
   const PLATE_PAD_X = 3.5;
   const PLATE_PAD_Y = 1.5;
+
+  //: A group's label stands BESIDE its areas, in plain ink on the basemap.
+  //:
+  //: Tried below the group first, then above, right and left: the first place
+  //: where the word touches no highlighted area, no other label and stays in
+  //: the figure. Where none is free the label keeps its place at the centre.
+  function besideLabels(figure, names) {
+    const marks = figure.querySelectorAll('g[aria-label="geo"]');
+    const areas = marks.length > 1 ? [...marks[1].querySelectorAll("path")] : [];
+    const boxes = areas.map((p) => { try { return p.getBBox(); } catch { return null; } })
+      .filter((b) => b && b.width);
+    const view = figure.viewBox.baseVal;
+    const hits = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width
+      && a.y < b.y + b.height && b.y < a.y + a.height;
+    const placed = [];
+    for (const node of figure.querySelectorAll("text")) {
+      if (!names.has(node.textContent)) continue;
+      let own;
+      try { own = node.getBBox(); } catch { continue; }
+      const at = /translate\(([-\d.]+)[ ,]([-\d.]+)\)/.exec(node.getAttribute("transform") || "");
+      if (!own || !own.width || !at) continue;
+      const cx = +at[1], cy = +at[2], w = own.width, h = own.height, gap = 3;
+      // The group's own extent: every highlighted area the same colour as the one under the centre.
+      const under = areas.filter((p) => {
+        const b = p.getBBox();
+        return cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height;
+      })[0];
+      const fill = under && under.getAttribute("fill");
+      const mine = areas.filter((p) => fill && p.getAttribute("fill") === fill).map((p) => p.getBBox());
+      if (!mine.length) continue;
+      const x0 = Math.min(...mine.map((b) => b.x)), x1 = Math.max(...mine.map((b) => b.x + b.width));
+      const y0 = Math.min(...mine.map((b) => b.y)), y1 = Math.max(...mine.map((b) => b.y + b.height));
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      const tries = [
+        [mx, y1 + gap + h / 2], [mx, y0 - gap - h / 2],
+        [x1 + gap + w / 2, my], [x0 - gap - w / 2, my],
+      ];
+      for (const [x, y] of tries) {
+        const box = { x: x - w / 2, y: y - h / 2, width: w, height: h };
+        if (box.x < view.x || box.y < view.y || box.x + w > view.x + view.width
+          || box.y + h > view.y + view.height) continue;
+        if (boxes.some((b) => hits(box, b)) || placed.some((b) => hits(box, b))) continue;
+        node.setAttribute("transform", "translate(" + x + "," + y + ")");
+        placed.push(box);
+        break;
+      }
+    }
+  }
 
   function plateLabels(figure, names, t) {
     for (const node of figure.querySelectorAll("text")) {
