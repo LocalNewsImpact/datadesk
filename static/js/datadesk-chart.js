@@ -2543,9 +2543,48 @@
   // Every band's top and every branch's top in every column, for a
   // thickness per newsroom (`unit`) and a line height (`lead`). A row is
   // a whole number of lines, so a name always has a line to sit on.
+  //
+  // A BRANCH KEEPS ITS PLACE IN A BAND. Each run of years a branch spends
+  // with a holder is given one offset inside that holder's row, once, and
+  // holds it from its first year there to its last. Restacking the band
+  // every year closed the gap a departed branch left, so the nine papers
+  // Rust kept bent upward the year four others were sold -- a bend a
+  // reader takes for an event. A departed branch now leaves its space
+  // empty, and what stays is a straight bar.
+  //
+  // Runs are placed in the order of `ownerSankeyKey`, each below every
+  // run already placed that shares a year with it. Nothing placed is
+  // ever moved, and a row is as tall as the most it ever reaches.
   function ownerSankeyLayout(graph, unit, lead, top) {
-    const { holders, counts, branches, periods } = graph;
-    const tall = counts.map((c) => Math.max(0, ...c) * unit);
+    const { holders, branches, periods } = graph;
+    const NC = periods.length;
+    const less = (p, q) => {
+      for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return p[i] - q[i];
+      return 0;
+    };
+    const runs = holders.map(() => []);
+    branches.forEach((b) => {
+      for (let k = 0; k < NC; k++) {
+        const h = b.seq[k];
+        if (h < 0 || (k > 0 && b.seq[k - 1] === h)) continue;
+        let to = k;
+        while (to < NC - 1 && b.seq[to + 1] === h) to++;
+        runs[h].push({ branch: b, from: k, to, tall: b.n * unit,
+                       key: ownerSankeyKey(b.seq, h, k), at: 0 });
+      }
+    });
+    const tall = holders.map(() => 0);
+    runs.forEach((mine, h) => {
+      mine.sort((p, q) => less(p.key, q.key));
+      mine.forEach((run, i) => {
+        for (let j = 0; j < i; j++) {
+          const other = mine[j];
+          if (other.from <= run.to && run.from <= other.to)
+            run.at = Math.max(run.at, other.at + other.tall);
+        }
+        tall[h] = Math.max(tall[h], run.at + run.tall);
+      });
+    });
     const slot = new Array(holders.length).fill(top);
     const rows = [];
     holders.forEach((h, i) => { (rows[h.row] = rows[h.row] || []).push(i); });
@@ -2563,28 +2602,24 @@
       });
       y += lines * lead;
     });
-    const less = (p, q) => {
-      for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return p[i] - q[i];
-      return 0;
-    };
-    branches.forEach((b) => { b.y = new Array(periods.length).fill(null); });
-    for (let k = 0; k < periods.length; k++) {
-      const held = new Map();
-      branches.forEach((b) => {
-        const h = b.seq[k];
-        if (h < 0) return;
-        if (!held.has(h)) held.set(h, []);
-        held.get(h).push(b);
+    // Where a holder's band is in a year: from the top of its uppermost
+    // branch there to the foot of its lowest. Names and counts sit on
+    // the middle of that, not of the row, which may be part empty.
+    const reach = holders.map(() => new Array(NC).fill(null));
+    branches.forEach((b) => { b.y = new Array(NC).fill(null); });
+    runs.forEach((mine, h) => {
+      mine.forEach((run) => {
+        const at = slot[h] + run.at;
+        for (let k = run.from; k <= run.to; k++) {
+          run.branch.y[k] = at;
+          const was = reach[h][k];
+          reach[h][k] = was
+            ? [Math.min(was[0], at), Math.max(was[1], at + run.tall)]
+            : [at, at + run.tall];
+        }
       });
-      held.forEach((mine, h) => {
-        let at = slot[h];
-        mine
-          .map((b) => [ownerSankeyKey(b.seq, h, k), b])
-          .sort((p, q) => less(p[0], q[0]))
-          .forEach(([, b]) => { b.y[k] = at; at += b.n * unit; });
-      });
-    }
-    return { slot, tall, height: y };
+    });
+    return { slot, tall, reach, height: y };
   }
 
   function renderOwnerSankey(el, config, data, t, width) {
@@ -2626,7 +2661,7 @@
       const at = counts[h].map((n, k) => (n ? k : -1)).filter((k) => k >= 0);
       return [at[0], at[at.length - 1]];
     };
-    const mid = (h, k) => lay.slot[h] + (counts[h][k] * unit) / 2;
+    const mid = (h, k) => (lay.reach[h][k][0] + lay.reach[h][k][1]) / 2;
     const texts = [];
     holders.forEach((holder, h) => {
       const [k0, k1] = span(h);
@@ -2647,7 +2682,7 @@
           parts: [{ text: name, bold: owns, fill: mine ? gold : null }] });
       } else if (!mine) {
         // Arrived later: named just above where its band starts.
-        texts.push({ h, k: k0, side: "in", y: lay.slot[h] - fs * 0.75,
+        texts.push({ h, k: k0, side: "in", y: lay.reach[h][k0][0] - fs * 0.75,
           size: fs - 0.5, parts: [{ text: name }] });
       }
       if (mine && k0 !== 0) {
@@ -2794,16 +2829,17 @@
       if (holder.kind === "exit") return;
       counts[h].forEach((n, k) => { if (n) stops.push({ h, k, n }); });
     });
-    const reach = Math.max(4, Math.min(12, step * 0.22));
+    const grip = Math.max(4, Math.min(12, step * 0.22));
+    const deep = (d) => Math.max(8, lay.reach[d.h][d.k][1] - lay.reach[d.h][d.k][0]);
     const bands = svg.append("g")
       .attr("fill", "transparent")
       .selectAll("rect")
       .data(stops)
       .join("rect")
-        .attr("x", (d) => X(d.k) - reach)
-        .attr("width", reach * 2)
-        .attr("y", (d) => mid(d.h, d.k) - Math.max(8, d.n * unit) / 2)
-        .attr("height", (d) => Math.max(8, d.n * unit));
+        .attr("x", (d) => X(d.k) - grip)
+        .attr("width", grip * 2)
+        .attr("y", (d) => mid(d.h, d.k) - deep(d) / 2)
+        .attr("height", deep);
 
     // The hover layer every other d3 kind carries. A ribbon isolates its
     // branch and says which newsrooms are in it and each change of hands

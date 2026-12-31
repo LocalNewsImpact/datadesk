@@ -782,3 +782,95 @@ def test_the_graph_and_its_layout(tmp_path):
     assert by_names[("E",)]["y"][0] == slot["Speckman"]
     # The branches of a band stack without a gap: 4px a newsroom.
     assert by_names[("A", "B")]["y"][1] - by_names[("D",)]["y"][1] == 4
+
+
+STAYS = {
+    "meta": {
+        "periods": ["2019", "2020", "2021", "2022"],
+        "labels": ["", "2020", "2021", "2022"],
+        "noun": "newsroom",
+    },
+    "holders": [
+        {"holder": "Gannett", "kind": "holder", "row": 0},
+        {"holder": CHERRY, "kind": "focus", "row": 1},
+        {"holder": "Rust", "kind": "holder", "row": 2},
+    ],
+    "newsrooms": [
+        {
+            "Newsroom": "G1",
+            "2019": "Gannett",
+            **dict.fromkeys(["2020", "2021", "2022"], CHERRY),
+        },
+        {
+            "Newsroom": "G2",
+            "2019": "Gannett",
+            "2020": "Gannett",
+            "2021": CHERRY,
+            "2022": CHERRY,
+        },
+        {
+            "Newsroom": "G3",
+            **dict.fromkeys(["2019", "2020", "2021", "2022"], "Gannett"),
+        },
+        {
+            "Newsroom": "R1",
+            "2019": "Rust",
+            **dict.fromkeys(["2020", "2021", "2022"], CHERRY),
+        },
+        {
+            "Newsroom": "R2",
+            "2019": "Rust",
+            "2020": "Rust",
+            "2021": CHERRY,
+            "2022": CHERRY,
+        },
+        {
+            "Newsroom": "R3",
+            "2019": "Rust",
+            "2020": "Rust",
+            "2021": "Rust",
+            "2022": CHERRY,
+        },
+        {"Newsroom": "R4", **dict.fromkeys(["2019", "2020", "2021", "2022"], "Rust")},
+        {"Newsroom": "R5", **dict.fromkeys(["2019", "2020", "2021", "2022"], "Rust")},
+    ],
+}
+
+
+def test_a_branch_keeps_its_place_in_a_band(tmp_path):
+    """Restacked every year, the papers Rust kept bent upward the year four
+    others were sold, and a reader takes a bend for an event. A branch has
+    one height for as long as one holder has it; what leaves leaves a gap."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node to run the runtime in")
+    where = tmp_path / "harness.js"
+    where.write_text(HARNESS.replace("RUNTIME", JS).replace("DATA", json.dumps(STAYS)))
+    done = subprocess.run([node, str(where)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[-2000:]
+    got = json.loads(done.stdout)
+
+    by_names = {tuple(b["names"]): b for b in got["branches"]}
+    for names, branch in by_names.items():
+        for k in range(1, len(branch["seq"])):
+            if branch["seq"][k] == branch["seq"][k - 1]:
+                assert branch["y"][k] == branch["y"][k - 1], (names, k, branch["y"])
+    # What stays is one straight bar from the first year to the last.
+    assert len(set(by_names[("R4", "R5")]["y"])) == 1
+    assert len(set(by_names[("G3",)]["y"])) == 1
+
+    # Leavers sit on the side they leave by, the first to go outermost:
+    # under what Gannett keeps, over what Rust keeps.
+    gannett = [by_names[(n,)]["y"][0] for n in ("G3", "G2", "G1")]
+    assert gannett == sorted(gannett) and len(set(gannett)) == 3
+    rust = [by_names[n]["y"][0] for n in (("R1",), ("R2",), ("R3",), ("R4", "R5"))]
+    assert rust == sorted(rust) and len(set(rust)) == 4
+    # Nothing shares a place in a year: 4px a newsroom, no overlap.
+    for k in range(4):
+        spans = sorted(
+            (b["y"][k], b["y"][k] + 4 * b["n"], b["seq"][k])
+            for b in got["branches"]
+            if b["y"][k] is not None
+        )
+        for (_y0, foot, _h0), (y1, _f, _h1) in zip(spans, spans[1:], strict=False):
+            assert foot <= y1, (k, spans)

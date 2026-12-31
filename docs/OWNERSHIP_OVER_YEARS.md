@@ -131,6 +131,12 @@ buyer appears.
 Inside a band, what leaves upward is stacked on top and what leaves downward
 at the foot; what stays is between, oldest purchase first.
 
+A branch keeps one height for as long as one holder has it
+(`ownerSankeyLayout`). The band is not restacked each year: a branch that
+leaves leaves its space empty, what stays is a straight bar, and a row is as
+tall as the most its band ever reaches. Names and counts sit on the middle of
+what the holder has in that year.
+
 ## The feed
 
 `{newsrooms, holders, meta}`.
