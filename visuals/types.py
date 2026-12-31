@@ -435,6 +435,53 @@ CHART_TYPES = (
         rows_to=400,
     ),
     ChartType(
+        "ownersankey",
+        "Ownership over the years",
+        FLOW,
+        "Who held each newsroom, year by year: a band per owner as thick as "
+        "the newsrooms it held, and one owner in colour.",
+        # No roles: it draws the outlet registry and its dated events whole
+        # (visuals.ownership, docs/OWNERSHIP_OVER_YEARS.md). What an author
+        # says about it is which owner it is about and where it starts.
+        roles=(),
+        options=(
+            Option(
+                "focus_owner",
+                "Owner the chart is about",
+                "text",
+                note=(
+                    "As the registry names it: CherryRoad Media. Its band is "
+                    "the one in colour; every owner it bought from is grey."
+                ),
+            ),
+            Option(
+                "first_year",
+                "First year",
+                "text",
+                note=(
+                    "The first labelled column, such as 2019. Empty starts "
+                    "the year before the owner's first dated purchase. The "
+                    "last column is this year."
+                ),
+            ),
+            Option(
+                "unit_noun",
+                "Each one is a",
+                "text",
+                note='The word the labels count in. Empty is "newsroom".',
+            ),
+            Option(
+                "focus_colour",
+                "Colour: the owner",
+                "colour",
+                values=OUTLET_COLOUR_SLOTS,
+            ),
+        ),
+        also=("dated sankey", "alluvial", "ownership timeline"),
+        encoding=LENGTH,
+        functions=("Movement or flow", "Change over time"),
+    ),
+    ChartType(
         "arc",
         "Arc diagram",
         FLOW,

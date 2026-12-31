@@ -1921,6 +1921,9 @@ WALKED_ELSEWHERE = {
     "civicarea": "tests/test_civic_interest_maps.py::TestTheWalk",
     "coveragemap": "tests/test_civic_interest_maps.py::TestTheWalk",
     "swipemap": "tests/test_civic_interest_maps.py::TestTheWalk",
+    # Draws the registry's dated events whole: type, Look, publish
+    # (docs/OWNERSHIP_OVER_YEARS.md).
+    "ownersankey": "tests/test_ownership_over_years.py::TestTheWalk",
 }
 
 FIELDS_FOR = {

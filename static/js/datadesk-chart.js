@@ -445,7 +445,9 @@
     // The three map kinds carry an object -- points, areas, layers -- not
     // a list of rows, so their emptiness is theirs to judge.
     const objectPayload = kind === "storymap" || kind === "outletmap" || kind === "layermap"
-      || kind === "civicarea" || kind === "coveragemap" || kind === "swipemap";
+      || kind === "civicarea" || kind === "coveragemap" || kind === "swipemap"
+      // Newsrooms, holders and what they are counted in: an object too.
+      || kind === "ownersankey";
     if (!objectPayload && (!rows || !rows.length)) {
       el.textContent = "No data.";
       return;
@@ -476,6 +478,8 @@
     if (kind === "donut") return renderDonut(el, config, rows, t, width);
     if (kind === "chord") return renderChord(el, config, rows, t, width);
     if (kind === "sankey") return renderSankey(el, config, rows, t, width);
+    // Who held each newsroom, year by year (docs/OWNERSHIP_OVER_YEARS.md).
+    if (kind === "ownersankey") return renderOwnerSankey(el, config, rows, t, width);
     if (kind === "arc") return renderArc(el, config, rows, t, width);
     if (kind === "flowmap")
       return renderFlowMap(el, config, rows, opts, t, width);
@@ -2473,6 +2477,495 @@
       }
       text.remove();
     });
+  }
+
+  // Who held each newsroom, year by year (docs/OWNERSHIP_OVER_YEARS.md).
+  //
+  // Not the sankey beneath, and not d3-sankey's layout: that one places
+  // nodes to shorten its links, so a holder would sit at a different
+  // height in every column. Here a column is a year, a holder keeps one
+  // row for the whole chart, and its band is as thick as the newsrooms
+  // it held at the end of that year. The feed (visuals.ownership) says
+  // who held what and which row each holder is drawn in; this decides
+  // only pixels.
+  //
+  // The graph, without drawing it. A branch is the newsrooms with the
+  // same holder in every period: drawn as one ribbon, so a band shows
+  // the purchases that built it.
+  function ownerSankeyGraph(data) {
+    const meta = (data && data.meta) || {};
+    const periods = meta.periods || [];
+    const holders = (data && data.holders) || [];
+    const index = new Map(holders.map((h, i) => [h.holder, i]));
+    const found = new Map();
+    for (const row of (data && data.newsrooms) || []) {
+      const seq = periods.map((p) => {
+        const at = index.get(row[p]);
+        return at === undefined ? -1 : at;
+      });
+      if (seq.every((s) => s < 0)) continue;
+      const key = seq.join(",");
+      let branch = found.get(key);
+      if (!branch) { branch = { seq, n: 0, names: [] }; found.set(key, branch); }
+      branch.n += 1;
+      branch.names.push(row.Newsroom || "");
+    }
+    const branches = [...found.values()];
+    const counts = holders.map(() => new Array(periods.length).fill(0));
+    for (const b of branches)
+      b.seq.forEach((h, k) => { if (h >= 0) counts[h][k] += b.n; });
+    return {
+      periods, holders, counts, branches,
+      labels: meta.labels || periods,
+      focus: holders.findIndex((h) => h.kind === "focus"),
+      noun: meta.noun || "newsroom",
+    };
+  }
+
+  // Where a branch sits inside its holder's band at column `k`.
+  //
+  // What leaves upward is stacked on top, the first to go uppermost; what
+  // leaves downward at the foot, the first to go lowest; what stays is
+  // between them in the order it arrived. A ribbon then leaves from the
+  // edge nearest where it is going and crosses nothing of its own band.
+  function ownerSankeyKey(seq, h, k) {
+    const end = seq.length - 1;
+    let a = k, b = k;
+    while (a > 0 && seq[a - 1] === h) a--;
+    while (b < end && seq[b + 1] === h) b++;
+    const next = b < end ? seq[b + 1] : -1;
+    const prev = a > 0 ? seq[a - 1] : -1;
+    if (next < 0) return [1, a, prev, ...seq];
+    if (next < h) return [0, b, prev, ...seq];
+    return [2, -b, prev, ...seq];
+  }
+
+  // Every band's top and every branch's top in every column, for a
+  // thickness per newsroom (`unit`) and a line height (`lead`). A row is
+  // a whole number of lines, so a name always has a line to sit on.
+  //
+  // A BRANCH KEEPS ITS PLACE IN A BAND. Each run of years a branch spends
+  // with a holder is given one offset inside that holder's row, once, and
+  // holds it from its first year there to its last. Restacking the band
+  // every year closed the gap a departed branch left, so the nine papers
+  // Rust kept bent upward the year four others were sold -- a bend a
+  // reader takes for an event. A departed branch now leaves its space
+  // empty, and what stays is a straight bar.
+  //
+  // Runs are placed in the order of `ownerSankeyKey`, each below every
+  // run already placed that shares a year with it. Nothing placed is
+  // ever moved, and a row is as tall as the most it ever reaches.
+  function ownerSankeyLayout(graph, unit, lead, top) {
+    const { holders, branches, periods } = graph;
+    const NC = periods.length;
+    const less = (p, q) => {
+      for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return p[i] - q[i];
+      return 0;
+    };
+    const runs = holders.map(() => []);
+    branches.forEach((b) => {
+      for (let k = 0; k < NC; k++) {
+        const h = b.seq[k];
+        if (h < 0 || (k > 0 && b.seq[k - 1] === h)) continue;
+        let to = k;
+        while (to < NC - 1 && b.seq[to + 1] === h) to++;
+        runs[h].push({ branch: b, from: k, to, tall: b.n * unit,
+                       key: ownerSankeyKey(b.seq, h, k), at: 0 });
+      }
+    });
+    const tall = holders.map(() => 0);
+    runs.forEach((mine, h) => {
+      mine.sort((p, q) => less(p.key, q.key));
+      mine.forEach((run, i) => {
+        for (let j = 0; j < i; j++) {
+          const other = mine[j];
+          if (other.from <= run.to && run.from <= other.to)
+            run.at = Math.max(run.at, other.at + other.tall);
+        }
+        tall[h] = Math.max(tall[h], run.at + run.tall);
+      });
+    });
+    const slot = new Array(holders.length).fill(top);
+    const rows = [];
+    holders.forEach((h, i) => { (rows[h.row] = rows[h.row] || []).push(i); });
+    let y = top, before = null;
+    rows.forEach((members) => {
+      // Half a line of air around the focus and what left it, so the
+      // sellers above and below read as two groups.
+      const group = holders[members[0]].kind === "holder" ? "holder" : "focus";
+      if (before !== null && group !== before) y += lead * 0.5;
+      before = group;
+      const most = Math.max(...members.map((i) => tall[i]));
+      const lines = Math.max(1, Math.ceil((most + 2) / lead - 1e-9));
+      members.forEach((i) => {
+        slot[i] = y + (lines === 1 ? (lead - tall[i]) / 2 : 1);
+      });
+      y += lines * lead;
+    });
+    // Where a holder's band is in a year: from the top of its uppermost
+    // branch there to the foot of its lowest. Names and counts sit on
+    // the middle of that, not of the row, which may be part empty.
+    const reach = holders.map(() => new Array(NC).fill(null));
+    branches.forEach((b) => { b.y = new Array(NC).fill(null); });
+    runs.forEach((mine, h) => {
+      mine.forEach((run) => {
+        const at = slot[h] + run.at;
+        for (let k = run.from; k <= run.to; k++) {
+          run.branch.y[k] = at;
+          const was = reach[h][k];
+          reach[h][k] = was
+            ? [Math.min(was[0], at), Math.max(was[1], at + run.tall)]
+            : [at, at + run.tall];
+        }
+      });
+    });
+    return { slot, tall, reach, height: y };
+  }
+
+  // Where a dividing line is drawn inside a band, and which way it fades.
+  //
+  // A BAND READS AS SOLID. An edge on every ribbon ruled a band into
+  // strips for its whole length, so nine papers one owner kept for eight
+  // years looked like nine things happening. The line between two
+  // ribbons is worth drawing only where it explains a branch: it fades
+  // in over the year before the two part, and fades out over the year
+  // after they come together.
+  //
+  // Two ribbons are together over a year-to-year segment when one
+  // holder has both at each end and they touch at each end -- a gap a
+  // departed branch left is not a boundary between them. The chart's
+  // own edges are not branches: nothing fades in toward the last column
+  // or out from the first.
+  function ownerSankeyDividers(graph, unit) {
+    const { branches, periods } = graph;
+    const last = periods.length - 1;
+    const touch = (a, b, k) =>
+      a.seq[k] >= 0 && a.seq[k] === b.seq[k] && a.y[k] !== null && b.y[k] !== null
+      && Math.abs(a.y[k] + a.n * unit - b.y[k]) < 0.01;
+    const together = (a, b, k) =>
+      k >= 0 && k < last && touch(a, b, k) && touch(a, b, k + 1);
+    const out = [];
+    for (let k = 0; k < last; k++) {
+      for (const upper of branches) {
+        for (const lower of branches) {
+          if (upper === lower || !together(upper, lower, k)) continue;
+          const parting = k + 1 < last && !together(upper, lower, k + 1);
+          const joined = k > 0 && !together(upper, lower, k - 1);
+          if (!parting && !joined) continue;
+          out.push({
+            k, upper, lower,
+            y0: lower.y[k], y1: lower.y[k + 1],
+            fade: parting && joined ? "both" : parting ? "in" : "out",
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  function renderOwnerSankey(el, config, data, t, width) {
+    const d3 = global.d3;
+    const graph = ownerSankeyGraph(data);
+    const { holders, counts, branches, periods, labels, noun, focus } = graph;
+    const NC = periods.length, last = NC - 1;
+    if (!branches.length || focus < 0 || NC < 2) {
+      el.textContent = "No ownership to draw.";
+      return;
+    }
+    // One holder in colour, a slot of the visual's palette so it follows
+    // the theme; everybody else one warm grey. Told apart by their rows
+    // and their names, not by hue.
+    const dark = inkOn(t.surface) === "#ffffff";
+    const picked = parseInt(config.focus_colour, 10);
+    const gold = t.series[(picked >= 1 && picked <= t.series.length ? picked : 1) - 1];
+    const grey = dark ? "#55534d" : "#c9c6bc";
+    const stub = dark ? "#6b6962" : "#b9b6ab";
+    const dotGrey = "#8f8c82";
+    const tone = (h) => (h === focus ? gold : grey);
+    const many = (n) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
+
+    const fs = width >= 560 ? 12 : 11;
+    const big = fs + 1;
+    const lead = Math.round(fs * 1.5);
+    const unit = Math.max(2.5, Math.min(5, width / 220));
+    const lay = ownerSankeyLayout(graph, unit, lead, fs + 14);
+    const height = Math.ceil(lay.height + 8);
+    const svg = svgRoot(width, height, t, { centred: false });
+    // In the document before anything is measured: a detached svg
+    // measures every label as zero wide (see renderSankey).
+    el.replaceChildren(svg.node());
+
+    // What is written where. Worked out before the columns are placed,
+    // because the names at each end are what decide how wide the columns
+    // can be.
+    const span = (h) => {
+      const at = counts[h].map((n, k) => (n ? k : -1)).filter((k) => k >= 0);
+      return [at[0], at[at.length - 1]];
+    };
+    const mid = (h, k) => (lay.reach[h][k][0] + lay.reach[h][k][1]) / 2;
+    const texts = [];
+    holders.forEach((holder, h) => {
+      const [k0, k1] = span(h);
+      if (k0 === undefined) return;
+      const name = holder.holder;
+      if (holder.kind === "exit") {
+        const n = counts[h][k0];
+        texts.push({ h, k: k0, side: k0 === last ? "right" : "in", y: mid(h, k0),
+          size: fs - 0.5, parts: [{ text: n > 1 ? `${name} (${n})` : name }] });
+        return;
+      }
+      const owns = k1 === last;
+      const mine = h === focus;
+      // Present from the first column: named at the left, on its band.
+      // Bold if it still holds something at the right edge.
+      if (k0 === 0) {
+        texts.push({ h, k: 0, side: "left", y: mid(h, 0), size: owns ? big : fs,
+          parts: [{ text: name, bold: owns, fill: mine ? gold : null }] });
+      } else if (!mine) {
+        // Arrived later: named just above where its band starts.
+        texts.push({ h, k: k0, side: "in", y: lay.reach[h][k0][0] - fs * 0.75,
+          size: fs - 0.5, parts: [{ text: name }] });
+      }
+      if (mine && k0 !== 0) {
+        texts.push({ h, k: last, side: "right", y: mid(h, last), size: big,
+          parts: [{ text: counts[h][last].toLocaleString() + " ", size: fs },
+                  { text: name, bold: true, fill: gold }] });
+      } else if (owns) {
+        texts.push({ h, k: last, side: "right", y: mid(h, last), size: fs,
+          parts: [{ text: mine ? many(counts[h][last])
+                               : `Still owns ${many(counts[h][last])}` }] });
+      }
+    });
+    const write = (parent, d) => {
+      const node = parent.append("text").attr("font-size", d.size);
+      d.parts.forEach((p) => {
+        const part = node.append("tspan").text(p.text).attr("fill", p.fill || t.ink);
+        if (p.bold) part.attr("font-weight", 700);
+        if (p.size) part.attr("font-size", p.size);
+      });
+      return node;
+    };
+    const measure = svg.append("g").attr("visibility", "hidden");
+    texts.forEach((d) => {
+      const node = write(measure, d).node();
+      d.wide = node.getComputedTextLength ? node.getComputedTextLength()
+        : d.parts.reduce((n, p) => n + p.text.length, 0) * d.size * 0.55;
+    });
+    measure.remove();
+    const widest = (side) =>
+      Math.max(0, ...texts.filter((d) => d.side === side).map((d) => d.wide));
+    // Names get the room they need and the columns keep a floor, the
+    // rule renderSankey settled: both ends give way by the same share.
+    let leftRoom = widest("left") + 12;
+    let rightRoom = widest("right") + 12;
+    const spare = Math.max(60, width - Math.max(140, width * 0.42));
+    if (leftRoom + rightRoom > spare) {
+      const share = spare / (leftRoom + rightRoom);
+      leftRoom = Math.floor(leftRoom * share);
+      rightRoom = Math.floor(rightRoom * share);
+    }
+    const xa = leftRoom, xb = Math.max(xa + 60, width - rightRoom);
+    const step = (xb - xa) / last;
+    const X = (k) => xa + step * k;
+
+    // The years. The first column is where things stood before the
+    // first year shown and has no year to be called.
+    const every = Math.max(1, Math.ceil(22 / step));
+    const years = svg.append("g").attr("font-size", fs);
+    labels.forEach((label, k) => {
+      years.append("line")
+        .attr("x1", X(k)).attr("x2", X(k))
+        .attr("y1", fs + 8).attr("y2", height - 2)
+        .attr("stroke", t.grid).attr("stroke-width", 1);
+      if (!label || (last - k) % every) return;
+      years.append("text")
+        .attr("x", X(k)).attr("y", fs + 1)
+        .attr("text-anchor", "middle").attr("fill", t.muted)
+        .text(step >= 38 ? label : "\u2019" + String(label).slice(-2));
+    });
+
+    // One group per branch, so a branch is isolated whole. Solid fills
+    // and no edge: a ribbon that changes hands takes the buyer's colour
+    // from the bend, and the ribbons of one band touch.
+    const ribbons = svg.append("g")
+      .selectAll("g")
+      .data(branches)
+      .join("g")
+        .attr("class", "dd-own-branch");
+    const marks = [];
+    ribbons.each(function (b) {
+      const g = d3.select(this);
+      const h = b.n * unit;
+      // One path per run of a colour, not one per year: a seam at every
+      // column would rule a band with lines that mean nothing.
+      let run = null;
+      const close = () => {
+        if (!run) return;
+        let d = `M${X(run.from)},${b.y[run.from]}`;
+        for (let k = run.from; k < run.to; k++) {
+          const mx = (X(k) + X(k + 1)) / 2;
+          d += `C${mx},${b.y[k]} ${mx},${b.y[k + 1]} ${X(k + 1)},${b.y[k + 1]}`;
+        }
+        d += `L${X(run.to)},${b.y[run.to] + h}`;
+        for (let k = run.to; k > run.from; k--) {
+          const mx = (X(k) + X(k - 1)) / 2;
+          d += `C${mx},${b.y[k] + h} ${mx},${b.y[k - 1] + h} ${X(k - 1)},${b.y[k - 1] + h}`;
+        }
+        // Edged in its own colour: two fills that only touch leave a
+        // hairline of the page between them where the edge is smoothed.
+        g.append("path").attr("d", d + "Z")
+          .attr("fill", run.fill)
+          .attr("stroke", run.fill).attr("stroke-width", 0.5);
+        run = null;
+      };
+      for (let k = 0; k < last; k++) {
+        const from = b.seq[k], to = b.seq[k + 1];
+        if (from < 0 || to < 0) { close(); continue; }
+        const left = from !== to && holders[to].kind === "exit";
+        const fill = left ? stub : tone(to);
+        if (run && run.fill !== fill) close();
+        if (!run) run = { from: k, fill };
+        run.to = k + 1;
+        if (from !== to)
+          marks.push({ branch: b, x: X(k + 1), y: b.y[k + 1] + h / 2,
+                       fill: to === focus ? gold : dotGrey });
+      }
+      close();
+    });
+    // The lines inside a band, only near a branch (ownerSankeyDividers).
+    // In the page's own colour, so they read as a cut in dark as in
+    // light. A gradient per line, in the chart's own coordinates: the
+    // line is horizontal, and a gradient measured against a box with no
+    // height does not paint. Ids are minted per chart, since url(#id)
+    // resolves across the whole page.
+    const FADES = { in: [[0, 0], [1, 1]], out: [[0, 1], [1, 0]],
+                    both: [[0, 1], [0.5, 0.25], [1, 1]] };
+    const cuts = ownerSankeyDividers(graph, unit);
+    const defs = svg.append("defs");
+    cuts.forEach((d) => {
+      d.id = uid("dd-own-cut");
+      const fade = defs.append("linearGradient")
+        .attr("id", d.id).attr("gradientUnits", "userSpaceOnUse")
+        .attr("x1", X(d.k)).attr("x2", X(d.k + 1)).attr("y1", 0).attr("y2", 0);
+      FADES[d.fade].forEach(([at, opacity]) => {
+        fade.append("stop").attr("offset", at)
+          .attr("stop-color", t.surface).attr("stop-opacity", opacity);
+      });
+    });
+    svg.append("g")
+      .attr("fill", "none").attr("stroke-width", 0.6)
+      .attr("pointer-events", "none")
+      .selectAll("path")
+      .data(cuts)
+      .join("path")
+        .attr("d", (d) => {
+          const x0 = X(d.k), x1 = X(d.k + 1), mx = (x0 + x1) / 2;
+          return `M${x0},${d.y0}C${mx},${d.y0} ${mx},${d.y1} ${x1},${d.y1}`;
+        })
+        .attr("stroke", (d) => `url(#${d.id})`);
+
+    // A dot where a newsroom changes hands, over every ribbon so none is
+    // hidden under a later branch. It fades with its own branch.
+    // It takes no pointer: the ribbon under it answers.
+    svg.append("g")
+      .attr("stroke", t.surface).attr("stroke-width", 1)
+      .attr("pointer-events", "none")
+      .selectAll("circle")
+      .data(marks)
+      .join("circle")
+        .attr("class", "dd-own-branch")
+        .attr("cx", (d) => d.x).attr("cy", (d) => d.y)
+        .attr("r", Math.max(2, Math.min(3, unit * 0.7)))
+        .attr("fill", (d) => d.fill);
+
+    const names = svg.append("g")
+      .selectAll("g")
+      .data(texts)
+      .join("g")
+      .each(function (d) {
+        const node = write(d3.select(this), d);
+        const x = d.side === "left" ? xa - 6 : X(d.k) + (d.side === "right" ? 6 : 5);
+        node.attr("x", x).attr("y", d.y).attr("dy", "0.35em")
+          .attr("text-anchor", d.side === "left" ? "end" : "start");
+        // Only where it does not fit: the name is cut to the room left
+        // after any count before it, and stays whole in the tooltip.
+        const room = d.side === "left" ? xa - 8 : width - x - 2;
+        if (d.wide > room) {
+          const tail = node.select("tspan:last-child").node();
+          const said = tail.getComputedTextLength ? tail.getComputedTextLength() : d.wide;
+          trimTo(tail, d.parts[d.parts.length - 1].text, room - (d.wide - said));
+        }
+      });
+
+    // A band at a year: a strip over each column as tall as the holder's
+    // band there, so the count has something to be pointed at. A ribbon
+    // answers between the columns, a band on them.
+    const stops = [];
+    holders.forEach((holder, h) => {
+      if (holder.kind === "exit") return;
+      counts[h].forEach((n, k) => { if (n) stops.push({ h, k, n }); });
+    });
+    const grip = Math.max(4, Math.min(12, step * 0.22));
+    const deep = (d) => Math.max(8, lay.reach[d.h][d.k][1] - lay.reach[d.h][d.k][0]);
+    const bands = svg.append("g")
+      .attr("fill", "transparent")
+      .selectAll("rect")
+      .data(stops)
+      .join("rect")
+        .attr("x", (d) => X(d.k) - grip)
+        .attr("width", grip * 2)
+        .attr("y", (d) => mid(d.h, d.k) - deep(d) / 2)
+        .attr("height", deep);
+
+    // The hover layer every other d3 kind carries. A ribbon isolates its
+    // branch and says which newsrooms are in it and each change of hands
+    // with its year; a band or a name isolates what that holder held.
+    const tip = tooltip(el);
+    const group = svg.selectAll(".dd-own-branch");
+    const branchOf = (d) => d.branch || d;
+    const yearAt = (k) => labels[k] || `end of ${periods[k]}`;
+    const branchTip = (b) => {
+      let html = tipHead(many(b.n));
+      let moved = false;
+      for (let k = 0; k < last; k++) {
+        const from = b.seq[k], to = b.seq[k + 1];
+        if (from === to || to < 0) continue;
+        moved = true;
+        html += tipRow(yearAt(k + 1), from < 0
+          ? `Launched under ${holders[to].holder}`
+          : `${holders[from].holder} \u2192 ${holders[to].holder}`);
+      }
+      if (!moved) {
+        const only = b.seq.find((h) => h >= 0);
+        html += tipRow("held by", holders[only].holder);
+      }
+      b.names.slice(0, 12).forEach((name, i) => {
+        html += tipRow(i ? "" : (b.n === 1 ? noun : noun + "s"), name);
+      });
+      if (b.names.length > 12)
+        html += tipRow("", `and ${b.names.length - 12} more`);
+      return html;
+    };
+    interactive(ribbons, tip, branchTip,
+      { group, related: (target, other) => branchOf(other) === target });
+    interactive(bands, tip, (d) =>
+      tipHead(holders[d.h].holder) + tipRow(yearAt(d.k), many(d.n)),
+      { group, related: (target, other) => branchOf(other).seq[target.k] === target.h });
+    interactive(names, tip, (d) =>
+      tipHead(holders[d.h].holder) + tipRow(yearAt(d.k), many(counts[d.h][d.k])),
+      { group, related: (target, other) => branchOf(other).seq.includes(target.h) });
+    // What the dated columns could not place. Named, so a count that is
+    // one short of the registry's says why.
+    const out = ((data && data.meta) || {}).left_out || [];
+    if (out.length) {
+      const note = document.createElement("p");
+      note.className = "dd-note";
+      note.textContent =
+        "Not drawn: " + out.join(", ") + ". The registry no longer lists " +
+        (out.length === 1 ? "it" : "them") + " under " + holders[focus].holder +
+        " and no dated event says when " + (out.length === 1 ? "it" : "they") + " left.";
+      el.appendChild(note);
+    }
   }
 
   // A sankey: how much flows from each of one thing to each of another.
@@ -5174,6 +5667,6 @@
   // hues is a fact about these functions, not about the page.
   global.DatadeskChart = {
     render, mount, renderTable, viewsMoreData,
-    __test: { renamedRows, taxonomy, sharesOfTotal, taxonomyOrder, civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager, viewsMoreData },
+    __test: { renamedRows, taxonomy, sharesOfTotal, taxonomyOrder, civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, ownerSankeyGraph, ownerSankeyKey, ownerSankeyLayout, ownerSankeyDividers, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager, viewsMoreData },
   };
 })(window);

@@ -113,6 +113,15 @@ def parts_for(visual, step=""):
                 out.append(("as of", as_of_period(config["as_of"])[2], "said"))
         return out
 
+    # AN OWNERSHIP CHART draws the registry's dated events whole. What it
+    # has is whose chart it is, and the year it starts.
+    if chart and chart.id == "ownersankey":
+        owner = (config.get("focus_owner") or "").strip()
+        out.append(("of", owner, "said") if owner else gap("of", "an owner", "theme"))
+        if config.get("first_year"):
+            out.append(("since", str(config["first_year"]), "said"))
+        return out
+
     # A CIVIC INTEREST AREA is named by its town and the table it is drawn
     # from; a COVERAGE DENSITY MAP by the area it counts over and its months.
     if chart and chart.id == "civicarea":
