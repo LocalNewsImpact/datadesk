@@ -40,9 +40,19 @@ class TestTheLocatorAsksForOneThing:
     def test_it_takes_areas_and_no_value(self):
         """One required role. A value column would be the choropleth."""
         chart = BY_ID["locator"]
-        assert [r.id for r in chart.roles] == ["area"]
+        assert [r.id for r in chart.roles if r.needs] == ["area"]
         assert chart.roles[0].needs is True
         assert "geo" in chart.roles[0].accepts
+
+    def test_a_group_column_is_optional_and_is_not_a_number(self):
+        """The one other role names the group an area belongs to. It takes
+        text only: a number here would be a value, and that is the
+        choropleth."""
+        chart = BY_ID["locator"]
+        assert [r.id for r in chart.roles] == ["area", "series"]
+        group = chart.roles[1]
+        assert group.needs is False
+        assert group.accepts == ("text",)
 
     def test_it_offers_no_palette_or_scale(self):
         """Nothing to shade by means nothing to scale. A palette control on
@@ -335,7 +345,8 @@ class TestHoveringNamesThePlace:
 
     def test_the_tooltip_uses_the_name(self):
         body = self._locator()
-        assert "title: nameOf" in body
+        assert "title: tipOf" in body
+        assert ": nameOf(f));" in body, "an ungrouped area no longer hovers as its name"
 
     def test_the_name_falls_back_to_the_boundary_file(self):
         """`counties-10m.json` carries `properties.name` for every county --
@@ -440,3 +451,68 @@ class TestALabelPlateIsNotAHighlight:
         body = self._locator()
         mounted = body.index("el.replaceChildren(figure)")
         assert mounted < body.index("plateLabels(figure")
+
+
+# --- groups -------------------------------------------------------------------
+
+
+class TestGroupsTakeTheirOwnColours:
+    """Eight metropolitan areas drawn in one colour read as three: Columbia
+    and Jefferson City touch, and so do Kansas City and St. Joseph. The
+    question was still "which counties are in which market", with no number
+    in it, so it is this map's to answer -- by colour, where the data names
+    the group."""
+
+    def _locator(self):
+        source = CHART_JS.read_text()
+        start = source.index("function renderLocator")
+        return source[start : source.index("function renderMap", start)]
+
+    def test_the_group_is_read_from_the_colour_by_column(self):
+        assert "const groupKey = config.series;" in self._locator()
+
+    def test_without_a_group_column_it_is_the_one_highlight(self):
+        """Every locator made before this keeps its one colour."""
+        assert "fill: groups.length ? fillOf : t.seqHigh," in self._locator()
+
+    def test_a_group_takes_a_categorical_slot_and_slots_are_not_cycled(self):
+        """Past the palette's end the rest are the grey "Other", as on every
+        chart: a ninth group in the first group's colour would say the two
+        are one."""
+        body = self._locator()
+        assert "i < t.series.length ? t.series[i] : t.other" in body
+        assert "% t.series.length" not in body
+
+    def test_a_group_is_named_once(self):
+        """One label per group, at the centre of its areas together."""
+        body = self._locator()
+        assert "picked.filter((f) => groupOf(f) === g)" in body
+
+    def test_a_group_label_stands_beside_its_areas_with_no_plate(self):
+        """Plain ink on the basemap. A plate on each of eight colours covered
+        the areas the labels named (D. Kiesow, 2026-12-31). An ungrouped map
+        keeps its plates: its labels sit on the one dark highlight."""
+        body = self._locator()
+        assert "groups.length) besideLabels(figure, labelled);" in body
+        assert "locator_labels) plateLabels(figure, labelled, t);" in body
+        source = CHART_JS.read_text()
+        start = source.index("function besideLabels")
+        beside = source[start : source.index("function plateLabels", start)]
+        assert "createElementNS" not in beside, "a group label has grown a plate"
+        assert "boxes.some((b) => hits(box, b))" in beside
+
+    def test_colours_without_labels_get_a_key(self):
+        """A colour that means something and is explained nowhere is a
+        puzzle. With labels on, the map already says it."""
+        body = self._locator()
+        assert "else if (groups.length)" in body
+        assert "swatchLegend(" in body
+
+    def test_the_builder_offers_the_column(self):
+        template = (
+            Path(__file__).resolve().parent.parent
+            / "templates/visuals/builder_edit.html"
+        ).read_text()
+        start = template.index('<fieldset data-kinds="locator">')
+        fieldset = template[start : template.index("</fieldset>", start)]
+        assert 'name="series"' in fieldset

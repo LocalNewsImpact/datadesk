@@ -896,7 +896,12 @@ CHART_TYPES = (
         #
         # So: one column of area codes, and they are either in the list or
         # they are not.
-        roles=(Role("area", "Areas to highlight", accepts=(GEO, TEXT)),),
+        #
+        # A SECOND COLUMN MAY NAME THE GROUP an area belongs to -- the market
+        # a county is in, the project a state is part of. It is not a value:
+        # nothing is shaded by amount. Each group takes one categorical
+        # colour, so two neighbouring markets do not read as one.
+        roles=(Role("area", "Areas to highlight", accepts=(GEO, TEXT)), _COLOUR_BY),
         options=(
             Option(
                 "locator_frame",
