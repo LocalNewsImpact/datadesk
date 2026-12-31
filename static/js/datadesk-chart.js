@@ -2622,6 +2622,47 @@
     return { slot, tall, reach, height: y };
   }
 
+  // Where a dividing line is drawn inside a band, and which way it fades.
+  //
+  // A BAND READS AS SOLID. An edge on every ribbon ruled a band into
+  // strips for its whole length, so nine papers one owner kept for eight
+  // years looked like nine things happening. The line between two
+  // ribbons is worth drawing only where it explains a branch: it fades
+  // in over the year before the two part, and fades out over the year
+  // after they come together.
+  //
+  // Two ribbons are together over a year-to-year segment when one
+  // holder has both at each end and they touch at each end -- a gap a
+  // departed branch left is not a boundary between them. The chart's
+  // own edges are not branches: nothing fades in toward the last column
+  // or out from the first.
+  function ownerSankeyDividers(graph, unit) {
+    const { branches, periods } = graph;
+    const last = periods.length - 1;
+    const touch = (a, b, k) =>
+      a.seq[k] >= 0 && a.seq[k] === b.seq[k] && a.y[k] !== null && b.y[k] !== null
+      && Math.abs(a.y[k] + a.n * unit - b.y[k]) < 0.01;
+    const together = (a, b, k) =>
+      k >= 0 && k < last && touch(a, b, k) && touch(a, b, k + 1);
+    const out = [];
+    for (let k = 0; k < last; k++) {
+      for (const upper of branches) {
+        for (const lower of branches) {
+          if (upper === lower || !together(upper, lower, k)) continue;
+          const parting = k + 1 < last && !together(upper, lower, k + 1);
+          const joined = k > 0 && !together(upper, lower, k - 1);
+          if (!parting && !joined) continue;
+          out.push({
+            k, upper, lower,
+            y0: lower.y[k], y1: lower.y[k + 1],
+            fade: parting && joined ? "both" : parting ? "in" : "out",
+          });
+        }
+      }
+    }
+    return out;
+  }
+
   function renderOwnerSankey(el, config, data, t, width) {
     const d3 = global.d3;
     const graph = ownerSankeyGraph(data);
@@ -2743,11 +2784,10 @@
         .text(step >= 38 ? label : "\u2019" + String(label).slice(-2));
     });
 
-    // One group per branch, so a branch is isolated whole. Solid fills:
-    // a ribbon that changes hands takes the buyer's colour from the
-    // bend, and a thin line of the surface keeps two branches apart.
+    // One group per branch, so a branch is isolated whole. Solid fills
+    // and no edge: a ribbon that changes hands takes the buyer's colour
+    // from the bend, and the ribbons of one band touch.
     const ribbons = svg.append("g")
-      .attr("stroke", t.surface).attr("stroke-width", 0.75)
       .selectAll("g")
       .data(branches)
       .join("g")
@@ -2771,7 +2811,11 @@
           const mx = (X(k) + X(k - 1)) / 2;
           d += `C${mx},${b.y[k] + h} ${mx},${b.y[k - 1] + h} ${X(k - 1)},${b.y[k - 1] + h}`;
         }
-        g.append("path").attr("d", d + "Z").attr("fill", run.fill);
+        // Edged in its own colour: two fills that only touch leave a
+        // hairline of the page between them where the edge is smoothed.
+        g.append("path").attr("d", d + "Z")
+          .attr("fill", run.fill)
+          .attr("stroke", run.fill).attr("stroke-width", 0.5);
         run = null;
       };
       for (let k = 0; k < last; k++) {
@@ -2788,6 +2832,38 @@
       }
       close();
     });
+    // The lines inside a band, only near a branch (ownerSankeyDividers).
+    // In the page's own colour, so they read as a cut in dark as in
+    // light. A gradient per line, in the chart's own coordinates: the
+    // line is horizontal, and a gradient measured against a box with no
+    // height does not paint. Ids are minted per chart, since url(#id)
+    // resolves across the whole page.
+    const FADES = { in: [[0, 0], [1, 1]], out: [[0, 1], [1, 0]],
+                    both: [[0, 1], [0.5, 0.25], [1, 1]] };
+    const cuts = ownerSankeyDividers(graph, unit);
+    const defs = svg.append("defs");
+    cuts.forEach((d) => {
+      d.id = uid("dd-own-cut");
+      const fade = defs.append("linearGradient")
+        .attr("id", d.id).attr("gradientUnits", "userSpaceOnUse")
+        .attr("x1", X(d.k)).attr("x2", X(d.k + 1)).attr("y1", 0).attr("y2", 0);
+      FADES[d.fade].forEach(([at, opacity]) => {
+        fade.append("stop").attr("offset", at)
+          .attr("stop-color", t.surface).attr("stop-opacity", opacity);
+      });
+    });
+    svg.append("g")
+      .attr("fill", "none").attr("stroke-width", 0.6)
+      .attr("pointer-events", "none")
+      .selectAll("path")
+      .data(cuts)
+      .join("path")
+        .attr("d", (d) => {
+          const x0 = X(d.k), x1 = X(d.k + 1), mx = (x0 + x1) / 2;
+          return `M${x0},${d.y0}C${mx},${d.y0} ${mx},${d.y1} ${x1},${d.y1}`;
+        })
+        .attr("stroke", (d) => `url(#${d.id})`);
+
     // A dot where a newsroom changes hands, over every ribbon so none is
     // hidden under a later branch. It fades with its own branch.
     // It takes no pointer: the ribbon under it answers.
@@ -5591,6 +5667,6 @@
   // hues is a fact about these functions, not about the page.
   global.DatadeskChart = {
     render, mount, renderTable, viewsMoreData,
-    __test: { renamedRows, taxonomy, sharesOfTotal, taxonomyOrder, civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, ownerSankeyGraph, ownerSankeyKey, ownerSankeyLayout, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager, viewsMoreData },
+    __test: { renamedRows, taxonomy, sharesOfTotal, taxonomyOrder, civicBand, coverageTone, breadthScale, pathPoints, scaledHex, civicPalette, scaleColors, colorScale, theme, THEMES, quantizeRamp, sankeyGraph, ownerSankeyGraph, ownerSankeyKey, ownerSankeyLayout, ownerSankeyDividers, orderRows, stackRows, newsroomColours, newsroomRing, storyMapLegend, spreadCoincident, spreadPoints, featuresOf, framedBy, FONT, fmtValue, scaleLabels, esc, tipRow, tipHead, fetchJSON, unavailable, undrawable, uid, layerState, paintedValues, storyMapBands, cellLink, cellText, proseColumns, usDate, dateColumns, listItems, listColumns, columnsOf, swatchLegend, swatchItem, legend, svgRoot, panelHead, besidePager, viewsMoreData },
   };
 })(window);

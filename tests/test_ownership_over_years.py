@@ -657,11 +657,17 @@ def test_the_focus_takes_a_palette_slot_and_the_rest_one_grey():
     body = _body("renderOwnerSankey")
     assert "t.series[" in body and "config.focus_colour" in body
     assert '"#c9c6bc"' in body
-    assert "linearGradient" not in body
     assert "d3.sankey" not in body
-    # Separated by the surface, so the line between branches is the page's
-    # colour in dark as well as light.
-    assert '.attr("stroke", t.surface)' in body
+    # A band is solid: a ribbon has no edge of the page's colour, and is
+    # edged in its own fill so two that touch leave no seam. The lines
+    # inside a band are the page's colour, in dark as in light, each with
+    # an id of its own.
+    ribbons = body[body.index("const ribbons =") : body.index("const FADES =")]
+    assert "t.surface" not in ribbons
+    assert '.attr("stroke", run.fill)' in ribbons
+    assert '.attr("stop-color", t.surface)' in body
+    assert 'uid("dd-own-cut")' in body
+    assert '.attr("gradientUnits", "userSpaceOnUse")' in body
 
 
 def test_it_is_laid_out_in_the_width_it_is_given():
@@ -706,6 +712,10 @@ console.log(JSON.stringify({
   slot: Object.fromEntries(graph.holders.map((h, i) => [h.holder, lay.slot[i]])),
   focus: name(graph.focus),
   height: lay.height,
+  cuts: T.ownerSankeyDividers(graph, 4).map((d) => ({
+    k: d.k, upper: d.upper.names, lower: d.lower.names, fade: d.fade,
+    y0: d.y0, y1: d.y1,
+  })),
 }));
 """
 
@@ -874,3 +884,70 @@ def test_a_branch_keeps_its_place_in_a_band(tmp_path):
         )
         for (_y0, foot, _h0), (y1, _f, _h1) in zip(spans, spans[1:], strict=False):
             assert foot <= y1, (k, spans)
+
+
+def test_a_dividing_line_shows_only_near_a_branch(tmp_path):
+    """A band reads as solid. The line between two of its ribbons fades in
+    over the year before they part and out over the year after they join;
+    anywhere else it rules a band into strips that mean nothing."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node to run the runtime in")
+    where = tmp_path / "harness.js"
+    where.write_text(HARNESS.replace("RUNTIME", JS).replace("DATA", json.dumps(STAYS)))
+    done = subprocess.run([node, str(where)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[-2000:]
+    got = json.loads(done.stdout)
+    cuts = {
+        (c["k"], tuple(c["upper"]), tuple(c["lower"])): c["fade"] for c in got["cuts"]
+    }
+    assert len(cuts) == len(got["cuts"]), "a boundary was drawn twice"
+
+    # Rust keeps R4 and R5 throughout, sells R1 in 2020, R2 in 2021 and R3
+    # in 2022. Columns are 2019, 2020, 2021, 2022; segment k runs k to k+1.
+    # R2 leaves after segment 0, so its line to R3 fades in there.
+    assert cuts[(0, ("R2",), ("R3",))] == "in"
+    # R3 leaves after segment 1: its line to what stays fades in on the
+    # segment ending the last year it is there, and on no other.
+    assert cuts[(1, ("R3",), ("R4", "R5"))] == "in"
+    assert (0, ("R3",), ("R4", "R5")) not in cuts
+    # What Rust keeps, alone in its band, has no line at all.
+    assert not [c for c in cuts if c[0] == 2 and "R4" in c[1] + c[2]]
+    # R1 is gone before segment 0 ends: never together with R2, no line.
+    assert not [c for c in cuts if c[1] == ("R1",) and c[2] == ("R2",)]
+
+    # G1 and R1 join the focus in 2020: their line fades out over the
+    # segment that starts there and is gone after it.
+    assert cuts[(1, ("G1",), ("R1",))] == "out"
+    assert (2, ("G1",), ("R1",)) not in cuts
+    # G2 joins under R1 in 2021: out over the last segment, with no fade
+    # in toward the chart's right edge.
+    assert cuts[(2, ("R1",), ("G2",))] == "out"
+    # Nothing fades out from the first column: it is not a branch.
+    assert all(fade == "in" for (k, _u, _l), fade in cuts.items() if k == 0)
+    # A line lies on the boundary: the top of the lower ribbon.
+    by_names = {tuple(b["names"]): b for b in got["branches"]}
+    for c in got["cuts"]:
+        lower = by_names[tuple(c["lower"])]
+        assert (c["y0"], c["y1"]) == (lower["y"][c["k"]], lower["y"][c["k"] + 1])
+
+
+def test_a_gap_a_departed_branch_left_is_not_divided(tmp_path):
+    """Gannett sells D in 2020 and keeps C above and nothing below it; the
+    focus holds A, B over the space D left. Ribbons that do not touch have
+    no boundary to draw."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node to run the runtime in")
+    where = tmp_path / "harness.js"
+    where.write_text(HARNESS.replace("RUNTIME", JS).replace("DATA", json.dumps(DATA)))
+    done = subprocess.run([node, str(where)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[-2000:]
+    got = json.loads(done.stdout)
+    by_names = {tuple(b["names"]): b for b in got["branches"]}
+    # In 2021 the focus holds A, B and E with D's old place empty above.
+    assert by_names[("A", "B")]["y"][2] + 8 == by_names[("E",)]["y"][2]
+    for c in got["cuts"]:
+        upper, lower = by_names[tuple(c["upper"])], by_names[tuple(c["lower"])]
+        for k in (c["k"], c["k"] + 1):
+            assert upper["y"][k] + 4 * upper["n"] == lower["y"][k], c

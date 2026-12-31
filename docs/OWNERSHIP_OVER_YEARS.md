@@ -42,9 +42,13 @@ visual; a sale recorded afterwards is in the next publish.
 - **Bands.** One row per holder; thickness is the newsrooms it held at the
   end of that year. Every holder but the focus is one warm grey.
 - **Branches.** Newsrooms with the same holder in every column are one
-  ribbon, with a thin line of the page's colour between ribbons, so a band
-  shows the purchases that built it. A ribbon takes the buyer's colour from
-  the bend, and a dot marks each change of holder.
+  ribbon. A ribbon is edged only in its own fill and the ribbons of one band
+  touch, so a band reads as solid. A dividing line in the page's colour is drawn between two
+  touching ribbons only near a branch: it fades in over the year before the
+  two part and fades out over the year after they come together
+  (`ownerSankeyDividers`). Nothing fades toward the first or last column,
+  and a gap a departed branch left is not divided. A ribbon takes the
+  buyer's colour from the bend, and a dot marks each change of holder.
 - **Newsrooms included.** Every newsroom the focus held at the end of any
   year shown, and every newsroom held today by a holder that appears in one
   of those histories.
