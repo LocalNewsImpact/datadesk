@@ -196,9 +196,11 @@
           <legend>4 · Fields — the areas to highlight</legend>
           <p class="notice">A basemap with the areas in your list
           highlighted. No value column and no scale — an area is in the
-          list or it is not. The geography is read from the code's length:
+          list or it is not. A second column may name the group each area
+          belongs to; each group then takes its own colour. The geography is read from the code's length:
           2 digits a state, 5 a county, 7 a place, 11 a tract.</p>
           <label>Area codes <select name="area" data-columns data-optional></select></label>
+          <label>Colour by (optional) <select name="series" data-columns data-optional></select></label>
           <label>Frame on
             <select name="locator_frame">
               <option value="">The states the areas are in</option>

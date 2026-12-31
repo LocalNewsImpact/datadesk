@@ -1857,6 +1857,31 @@
       || (f.properties && f.properties.name)
       || String(f.id);
 
+    // GROUPS, WHERE THE DATA NAMES THEM. A list of counties is one set, and
+    // one colour says so. A list of counties with the market each belongs to
+    // is several sets, and drawn in one colour two neighbouring markets read
+    // as one. With a "colour by" column each group takes a categorical slot,
+    // in order of first appearance; past the palette's end the rest share the
+    // grey "Other", as on every other chart here -- slots are never cycled.
+    const groupKey = config.series;
+    const groupBy = new Map();
+    if (groupKey) {
+      for (const r of rows) {
+        const g = r[groupKey];
+        if (g != null && g !== "") groupBy.set(pad(r[key], idLength), String(g));
+      }
+    }
+    const groups = [...new Set(groupBy.values())];
+    const groupOf = (f) => groupBy.get(String(f.id));
+    const fillOf = (f) => {
+      const i = groups.indexOf(groupOf(f));
+      if (i < 0) return t.seqHigh;
+      return i < t.series.length ? t.series[i] : t.other;
+    };
+    // A grouped area hovers as its own name and its group's: "Boone" alone
+    // does not say which market it was coloured for.
+    const tipOf = (f) => (groupOf(f) ? nameOf(f) + " · " + groupOf(f) : nameOf(f));
+
     Promise.all([
       boundaries(opts.geoBase, level, [...ids], opts.geoUrls),
       boundaries(opts.geoBase, "states", [...ids], opts.geoUrls),
@@ -1882,14 +1907,16 @@
       }
 
       const height = Math.round(width * 0.62);
+      let labelled = new Set();
       const marks = [
         // The basemap: every area in the frame, in the same grey an
         // unshaded county gets on a story map.
         Plot.geo(base, { fill: t.missing, stroke: t.boundary, strokeWidth: 0.6 }),
         // The highlights.
         Plot.geo(picked, {
-          fill: t.seqHigh, stroke: t.surface, strokeWidth: 0.6,
-          title: nameOf, tip: true,
+          fill: groups.length ? fillOf : t.seqHigh,
+          stroke: t.surface, strokeWidth: 0.6,
+          title: tipOf, tip: true,
         }),
         // State lines last, over both, so the frame reads as one shape.
         Plot.geo(outline, { fill: "none", stroke: t.boundary, strokeWidth: 1.2 }),
@@ -1917,12 +1944,28 @@
         // The plate is measured and inserted after layout, because its width is
         // the rendered width of the word and nothing knows that until the text
         // exists.
-        marks.push(Plot.text(picked, {
-          text: nameOf,
+        //
+        // A GROUP IS NAMED ONCE. Seven counties coloured as one market are
+        // one thing to name, at the centre of the seven together; a label on
+        // each would name the counties and leave the market unnamed.
+        const named = groups.length
+          ? groups.map((g) => ({
+            name: g,
+            at: d3.geoCentroid({
+              type: "FeatureCollection",
+              features: picked.filter((f) => groupOf(f) === g),
+            }),
+          })).filter((d) => Number.isFinite(d.at[0]))
+            .concat(picked.filter((f) => !groupOf(f))
+              .map((f) => ({ name: nameOf(f), at: d3.geoCentroid(f) })))
+          : picked.map((f) => ({ name: nameOf(f), at: d3.geoCentroid(f) }));
+        labelled = new Set(named.map((d) => d.name));
+        marks.push(Plot.text(named, {
+          text: "name",
           fontSize: 10,
           fontWeight: 500,
           fill: t.ink,
-          x: (f) => d3.geoCentroid(f)[0], y: (f) => d3.geoCentroid(f)[1],
+          x: (d) => d.at[0], y: (d) => d.at[1],
         }));
       }
       const figure = Plot.plot({
@@ -1937,7 +1980,17 @@
       // IN THE DOCUMENT FIRST. `getBBox` on a detached node reports nothing,
       // so measuring before the figure is mounted silently plates nothing.
       el.replaceChildren(figure);
-      if (config.locator_labels) plateLabels(figure, new Set(picked.map(nameOf)), t);
+      if (config.locator_labels) plateLabels(figure, labelled, t);
+      // Colours that mean something need a key. With the labels on the map
+      // each group is named where it stands, and a key would say it twice.
+      else if (groups.length) {
+        const shown = groups.filter((g) => picked.some((f) => groupOf(f) === g));
+        const slots = shown.filter((g) => groups.indexOf(g) < t.series.length);
+        const domain = slots.length < shown.length ? slots.concat(["Other"]) : slots;
+        el.prepend(swatchLegend(domain, domain.map((g) =>
+          (g === "Other" && slots.length < shown.length
+            ? t.other : t.series[groups.indexOf(g)]))));
+      }
     }).catch((err) => { el.textContent = String(err.message || err); });
   }
 
