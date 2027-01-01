@@ -222,14 +222,55 @@ def over_cap(form, hashed, now=None):
 # --- what the reader sends ---------------------------------------------------
 
 #: The fields a reader may give, as the signed-in forms name them.
-FIELDS = ("canonical_name", "host", "city", "county", "state", "owner", "type")
+FIELDS = (
+    "canonical_name",
+    "host",
+    "city",
+    "county",
+    "state",
+    "owner",
+    "type",
+    "meta.address1",
+    "meta.frequency",
+)
+#: A field the form posts under a plainer name than the schema's key.
+POSTED = {"meta.address1": "address", "meta.frequency": "frequency"}
 #: The longest a field may be. A name, a host and a county are short; a
 #: field that is not is somebody pasting a page into it.
 MAX_FIELD = 300
 #: What a correction can change: the fields a source record carries. State
 #: is asked of a new publisher only; a record has none to correct.
-REVISABLE = ("canonical_name", "city", "county", "owner", "type")
+REVISABLE = (
+    "canonical_name",
+    "city",
+    "county",
+    "owner",
+    "type",
+    "meta.address1",
+    "meta.frequency",
+)
 MAX_TEXT = 4000
+#: What a reader may say happened to a newsroom, in the outlet events' own
+#: words (docs/OUTLET_EVENTS.md). The form records no event: what the reader
+#: says is carried to the reviewer, who records it with its evidence.
+EVENTS = (
+    ("sold", "Sold"),
+    ("merged", "Merged"),
+    ("closed", "Closed"),
+    ("launched", "Launched"),
+    ("renamed", "Renamed"),
+)
+#: No Missouri newspaper is older than 1808; a year before it is a typo.
+FIRST_EVENT_YEAR = 1800
+
+
+def event_note(event, year):
+    """The line a reviewer reads for an ownership event, or ""."""
+    if not event:
+        return ""
+    label = dict(EVENTS).get(event, event)
+    when = f", {year}" if year else ""
+    return f"Ownership event: {label}{when}."
 
 
 def host_of(text):
@@ -277,6 +318,7 @@ def proposals_for(form, values, submitter, citation, detail, submission):
     make no decision: a new publisher with no name, or a correction that
     changes nothing and says nothing.
     """
+    from datasets.schema import read
     from review.proposals import ChangeProposal
 
     source, here = match_source(form.dataset, values["host"])
@@ -326,9 +368,7 @@ def proposals_for(form, values, submitter, citation, detail, submission):
             )
         ]
     changed = {
-        f: v
-        for f, v in values.items()
-        if f in REVISABLE and v and v != (getattr(source, f, "") or "")
+        f: v for f, v in values.items() if f in REVISABLE and v and v != read(source, f)
     }
     if not changed:
         if not detail:
@@ -347,7 +387,7 @@ def proposals_for(form, values, submitter, citation, detail, submission):
             record_id=source.pk,
             record_label=label,
             field=field,
-            current_value=getattr(source, field, "") or "",
+            current_value=read(source, field),
             proposed_value=value,
             flag="reported",
             **common,

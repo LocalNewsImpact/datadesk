@@ -37,6 +37,9 @@ or framed by it; no navigation, because a reader has nowhere else here to go.
       <label class="stacked">Newsroom name <span class="hint">&mdash; required for one we do not list</span>
         <input type="text" name="canonical_name" maxlength="300"
                value="{{ values.canonical_name|default:'' }}"></label>
+      <label class="stacked">Street address
+        <input type="text" name="address" maxlength="300"
+               value="{{ values.address|default:'' }}" placeholder="123 Main St."></label>
       <div class="action-bar">
         <label>City <input type="text" name="city" maxlength="300" value="{{ values.city|default:'' }}"></label>
         <label>County <input type="text" name="county" maxlength="300" value="{{ values.county|default:'' }}"></label>
@@ -44,11 +47,24 @@ or framed by it; no navigation, because a reader has nowhere else here to go.
       </div>
       <div class="action-bar">
         <label>Owner <input type="text" name="owner" maxlength="300" value="{{ values.owner|default:'' }}"></label>
-        <label>Medium
+        <label>Newsroom type
           <select name="type">
             <option value="">&mdash;</option>
             {% for value, label in media %}<option value="{{ value }}"{% if values.type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
           </select></label>
+        <label>Publishes
+          <select name="frequency">
+            <option value="">&mdash;</option>
+            {% for value, label in frequencies %}<option value="{{ value }}"{% if values.frequency == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></label>
+      </div>
+      <div class="action-bar">
+        <label>Ownership event
+          <select name="event">
+            <option value="">&mdash;</option>
+            {% for value, label in events %}<option value="{{ value }}"{% if values.event == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></label>
+        <label>Year of that event <input type="text" name="event_year" inputmode="numeric" maxlength="4" style="width:6rem" value="{{ values.event_year|default:'' }}"></label>
       </div>
       <label class="stacked">What should change, or anything else we should know
         <textarea name="detail" rows="3" maxlength="4000">{{ detail|default:'' }}</textarea></label>

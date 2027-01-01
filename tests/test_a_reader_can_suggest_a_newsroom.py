@@ -132,6 +132,78 @@ def test_a_correction_that_changes_nothing_must_say_what(form):
 
 
 @override_settings(**KEYS)
+def test_a_reader_gives_an_address_and_how_often_it_publishes(form):
+    r = _send(form, address="101 Main St.", frequency="weekly")
+    assert r.status_code == 200 and r.context["sent"]
+    rows = {p.field: p.proposed_value for p in ChangeProposal.objects.all()}
+    assert rows["meta.address1"] == "101 Main St."
+    assert rows["meta.frequency"] == "weekly"
+
+
+@override_settings(**KEYS)
+def test_an_address_and_a_frequency_correct_a_listed_newsroom(form):
+    Source.objects.using("crawler").filter(id="s-cedar").update(
+        meta={"address1": "1 Old Rd.", "frequency": "weekly"}
+    )
+    _send(
+        form,
+        host="cedarrepublican.com",
+        canonical_name="",
+        address="26 Public Square",
+        frequency="weekly",
+    )
+    rows = ChangeProposal.objects.filter(origin="public")
+    assert [(p.field, p.current_value, p.proposed_value) for p in rows] == [
+        ("meta.address1", "1 Old Rd.", "26 Public Square")
+    ]
+
+
+@override_settings(**KEYS)
+def test_an_address_or_a_frequency_the_schema_refuses_is_refused(form):
+    r = _send(form, address="Main Street", frequency="now and then")
+    assert r.status_code == 400
+    assert "Give the street address as a number and a street." in r.context["errors"]
+    assert "Choose how often it publishes from the list." in r.context["errors"]
+    # What was typed is shown again, under the names the form posts.
+    assert r.context["values"]["address"] == "Main Street"
+    assert not ChangeProposal.objects.exists()
+
+
+@override_settings(**KEYS)
+def test_an_ownership_event_reaches_the_reviewer_with_its_year(form):
+    _send(
+        form,
+        host="cedarrepublican.com",
+        canonical_name="",
+        event="sold",
+        event_year="2024",
+        detail="To Carpenter Media Group.",
+    )
+    p = ChangeProposal.objects.get(origin="public")
+    assert (p.record_id, p.field) == ("s-cedar", "")
+    assert p.detail == "Ownership event: Sold, 2024. To Carpenter Media Group."
+
+
+@override_settings(**KEYS)
+def test_an_event_alone_is_something_said_about_a_listed_newsroom(form):
+    r = _send(form, host="cedarrepublican.com", canonical_name="", event="closed")
+    assert r.status_code == 200 and r.context["sent"]
+    assert ChangeProposal.objects.get().detail == "Ownership event: Closed."
+
+
+@override_settings(**KEYS)
+def test_an_events_year_is_a_year_and_has_an_event(form):
+    r = _send(form, event_year="2024")
+    assert "Say which ownership event the year is for." in r.context["errors"]
+    r = _send(form, event="sold", event_year="24")
+    assert "Give the year of the event as four digits." in r.context["errors"]
+    assert r.context["values"]["event"] == "sold"
+    r = _send(form, event="dissolved", event_year="2024")
+    assert "Choose the ownership event from the list." in r.context["errors"]
+    assert not ChangeProposal.objects.exists()
+
+
+@override_settings(**KEYS)
 def test_another_datasets_source_is_reported_not_created(form):
     _send(form, host="vtdigger.org")
     p = ChangeProposal.objects.get(origin="public")
