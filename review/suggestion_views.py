@@ -12,17 +12,22 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator, validate_email
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.views.decorators.csrf import csrf_exempt
 
 from accounts.decorators import requires
 from accounts.privileges import WRITE
-from datasets.publishers import PUBLISHER_KINDS
+from datasets.publishers import PUBLISHER_FREQUENCIES, PUBLISHER_KINDS
 from review import suggestions as s
 
 TEMPLATE = "review/suggest.html"
 #: The medium choices, as the corpus spells them.
 MEDIA = [(spelling, label) for _k, label, spelling, _c in PUBLISHER_KINDS if spelling]
+#: How often it publishes: the answers the corpus has one spelling for.
+FREQUENCIES = [
+    (spelling, label) for _k, label, spelling, _c in PUBLISHER_FREQUENCIES if spelling
+]
 
 
 def _dataset_label(slug):
@@ -41,6 +46,8 @@ def _page(request, form, status=200, **context):
         "site_key": s.settings.TURNSTILE_SITE_KEY,
         "configured": s.turnstile_configured(),
         "media": MEDIA,
+        "frequencies": FREQUENCIES,
+        "events": s.EVENTS,
         "honeypot": s.HONEYPOT,
         **context,
     }
@@ -52,8 +59,14 @@ def _page(request, form, status=200, **context):
 
 
 def _read(post):
-    """(values, submitter, citation, detail, errors) from a posted form."""
-    values = {f: (post.get(f) or "").strip() for f in s.FIELDS}
+    """(values, submitter, citation, detail, errors, event) from a posted form.
+
+    `event` is {event, event_year} as posted, for showing the form again; what
+    it says is already the first line of `detail`.
+    """
+    from datasets.schema import BY_KEY, check
+
+    values = {f: (post.get(s.POSTED.get(f, f)) or "").strip() for f in s.FIELDS}
     values["host"] = s.host_of(values["host"])
     values["state"] = values["state"].upper()[:2]
     submitter = {
@@ -62,6 +75,10 @@ def _read(post):
     }
     citation = (post.get("citation") or "").strip()
     detail = (post.get("detail") or "").strip()
+    event = {
+        "event": (post.get("event") or "").strip(),
+        "event_year": (post.get("event_year") or "").strip(),
+    }
 
     errors = []
     if not values["host"] or "." not in values["host"]:
@@ -71,7 +88,25 @@ def _read(post):
     if len(citation) > s.MAX_TEXT or len(detail) > s.MAX_TEXT:
         errors.append(f"Keep each box under {s.MAX_TEXT} characters.")
     if values["type"] and values["type"] not in {m for m, _ in MEDIA}:
-        errors.append("Choose the medium from the list.")
+        errors.append("Choose the newsroom type from the list.")
+    if values["meta.frequency"] and values["meta.frequency"] not in {
+        f for f, _ in FREQUENCIES
+    }:
+        errors.append("Choose how often it publishes from the list.")
+    if not check(BY_KEY["meta.address1"], values["meta.address1"])[0]:
+        errors.append("Give the street address as a number and a street.")
+    if event["event"] and event["event"] not in dict(s.EVENTS):
+        errors.append("Choose the ownership event from the list.")
+    year = event["event_year"]
+    if year and not event["event"]:
+        errors.append("Say which ownership event the year is for.")
+    elif year and not (
+        year.isdigit() and s.FIRST_EVENT_YEAR <= int(year) <= timezone.localdate().year
+    ):
+        errors.append("Give the year of the event as four digits.")
+    elif event["event"]:
+        # Carried to the reviewer with everything else the reader said.
+        detail = f"{s.event_note(event['event'], year)} {detail}".strip()
     if not submitter["name"]:
         errors.append("Give your name.")
     try:
@@ -80,7 +115,7 @@ def _read(post):
         errors.append("Give an email address a reviewer can reply to.")
     if not citation:
         errors.append("Say how you know: a link, a masthead, a call.")
-    return values, submitter, citation, detail, errors
+    return values, submitter, citation, detail, errors, event
 
 
 @csrf_exempt  # Framed on another site, the CSRF cookie is not sent; the
@@ -109,7 +144,7 @@ def suggest(request, token):
         # Told it worked, so a script has nothing to learn from the answer.
         return _page(request, form, sent=True)
 
-    values, submitter, citation, detail, errors = _read(post)
+    values, submitter, citation, detail, errors, event = _read(post)
     address = s.client_address(request)
     hashed = s.address_hash(address)
     if not errors:
@@ -136,9 +171,14 @@ def suggest(request, token):
             form,
             status=400,
             errors=errors,
-            values={**values, **{f"submitter_{k}": v for k, v in submitter.items()}},
+            # Under the names the form posts, so each box shows what was typed.
+            values={
+                **{s.POSTED.get(f, f): v for f, v in values.items()},
+                **{f"submitter_{k}": v for k, v in submitter.items()},
+                **event,
+            },
             citation=citation,
-            detail=detail,
+            detail=(post.get("detail") or "").strip(),
             ticket=s.ticket(form),
         )
 

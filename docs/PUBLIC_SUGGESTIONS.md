@@ -30,8 +30,24 @@ queue as the signed-in "propose a change" and "report a publisher" forms:
 | The website given | Becomes |
 | --- | --- |
 | Not a source anywhere | A new publisher: one row per field given, grouped by the submission; accepting creates the source |
-| A source in this dataset | A correction: one row per field (name, city, county, owner, medium) that differs from the record; with none, one report row carrying what the reader said should change |
+| A source in this dataset | A correction: one row per field (name, street address, city, county, owner, newsroom type, publication frequency) that differs from the record; with none, one report row carrying what the reader said should change |
 | A source in another dataset only | One report row on that record, saying which dataset it was suggested for |
+
+## What the form asks
+
+Website (required), newsroom name, street address, city, county, state, owner,
+newsroom type, publication frequency, an ownership event and its year, what
+should change, and how the reader knows.
+
+- **Street address** and **publication frequency** are the schema's
+  `meta.address1` and `meta.frequency` (`datasets/schema.py`), held to the
+  schema's own rules: a number and a street; one of the frequencies the corpus
+  has a single spelling for (daily, weekly, monthly, continuous).
+- **Ownership event** is one of sold, merged, closed, launched, renamed, with
+  an optional four-digit year. The form records no `outlet_event`: the event is
+  the first line of the submission's detail ("Ownership event: Sold, 2024."),
+  and the reviewer records it with its evidence (docs/OUTLET_EVENTS.md). On a
+  listed newsroom an event alone is enough to send.
 
 The website is matched by host, with or without `www.`. The reader's name and
 email are required, kept on the rows (`submitter_name`, `submitter_email`) and
